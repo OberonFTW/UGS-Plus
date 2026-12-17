@@ -1,0 +1,271 @@
+(function () {
+  // Replace these two values with your GitHub username and repo name
+  const GITHUB_USER = "jacknapoleon-a11y";
+  const GITHUB_REPO = "game-collection";
+  const GITHUB_BRANCH = "main";
+
+  // Uses your Cloudflare Worker's /gh/ proxy automatically so jsDelivr stays unblocked
+  const WORKER_ORIGIN = "https://ugs.jack-napoleon-7ec.workers.dev";
+  const BASE_URL = `${WORKER_ORIGIN}/gh/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/`;
+
+  // All 93 files grouped by folder and subfolder
+  const CATEGORIES = [
+    {
+      id: "section-repo-ai-games",
+      label: "AI Games",
+      shortLabel: "AI",
+      folder: "AI_GAMES/",
+      files: [
+        "2048 V2.html",
+        "2048 V3.html",
+        "2048.html",
+        "Atari Breakout V2.html",
+        "Atari Breakout.html",
+        "Block Blast V2.html",
+        "Chess.html",
+        "Flappy Bird V2.html",
+        "MC Clone V5.1.html",
+        "MC clone V2.html",
+        "MC clone V3.html",
+        "MC clone V4.html",
+        "MC clone V5.html",
+        "MC clone.html",
+        "Minesweeper.html",
+        "Snake V2.html",
+        "Tetris V2.html",
+        "Tetris.html",
+        "block blast.html",
+        "block-blast V3.html",
+        "browser (26).html",
+        "connect 4.html",
+        "flappy bird V3.1.html",
+        "flappy bird V3.html",
+        "flappy bird.html",
+        "my website.html",
+        "pacman.html",
+        "pizza tower V1.html",
+        "pong.html",
+        "powdersim.html",
+        "snake.html",
+        "tic-tac-toe.html"
+      ]
+    },
+    {
+      id: "section-repo-ai-not-games",
+      label: "AI Games — Not Games",
+      shortLabel: "Tools",
+      folder: "AI_GAMES/Not_Games/",
+      files: [
+        "3D renderer.html",
+        "AI paint V1.html",
+        "AI paint V2.html",
+        "Base64 Encoder Decoder V2.html .html",
+        "Base64 Encoder Decoder.html",
+        "Code Editor Iframe.html",
+        "Code Editor V2.1.html",
+        "Code Editor V2.html",
+        "Code Editor V3.1.html",
+        "Code Editor V3.2.html",
+        "Code Editor V3.html",
+        "Code Editor V4.html",
+        "Code Editor V5.html",
+        "Code Editor V6.html",
+        "Code Editor.html",
+        "Conways game of life.html",
+        "HTML Editor V2.html",
+        "HTML Editor V3.html",
+        "HTML Editor V4.html",
+        "HTML Editor V5.1.html",
+        "HTML Editor V5.2.html",
+        "HTML Editor V5.3.html",
+        "HTML Editor V5.4.html",
+        "HTML Editor V5.5.html",
+        "HTML Editor V5.6.html",
+        "HTML Editor V5.html",
+        "HTML editor.html",
+        "Logic Gate Simulator.html",
+        "Python Editor V2.html",
+        "Python Editor.html",
+        "block coding language.html",
+        "calculator.html",
+        "code sandbox V2.html",
+        "code sandbox.html",
+        "coding language (come up with a better name).html",
+        "graphing calculator V2.html",
+        "graphing calculator.html",
+        "iframe embedder.html",
+        "line drawer.html",
+        "mandelbrot set.html",
+        "music player V2.html",
+        "music player V3.html",
+        "music player V4.1.html",
+        "music player V4.html",
+        "music player.html",
+        "pi calculator.html",
+        "video player.html"
+      ]
+    },
+    {
+      id: "section-repo-eaglercraft",
+      label: "Eaglercraft",
+      shortLabel: "MC",
+      folder: "eaglercraft/",
+      files: [
+        "Astra_Client_1p8_WASM.html",
+        "Astra_Client_V2_1p8p8.html",
+        "Chromium_Client_26p2.html",
+        "Eaglercraft_26p3 WASM.html",
+        "Eclipse_Client_1p8.html"
+      ]
+    },
+    {
+      id: "section-repo-games",
+      label: "Games",
+      shortLabel: "Games",
+      folder: "games/",
+      files: [
+        "Challenge_Rush.html",
+        "Geometry_Dash.html"
+      ]
+    },
+    {
+      id: "section-repo-proxies",
+      label: "Proxies",
+      shortLabel: "Proxy",
+      folder: "Proxies/",
+      files: [
+        "GUST.html",
+        "Horizon_Browser_[RECOMMENDED].html",
+        "RUINS.html",
+        "Reds Exploit Corner.html",
+        "Sandstone.html"
+      ]
+    },
+    {
+      id: "section-repo-misc",
+      label: "Misc",
+      shortLabel: "Misc",
+      folder: "MISC/",
+      files: [
+        "Github Search.html",
+        "github to githack.html"
+      ]
+    }
+  ];
+
+  // Safely encode each path segment so spaces, brackets, and parentheses work
+  function buildFileUrl(folder, filename) {
+    const fullPath = folder + filename;
+    return BASE_URL + fullPath.split("/").map(encodeURIComponent).join("/");
+  }
+
+  // Format filename into a clean button label
+  function formatLabel(filename) {
+    return filename
+      .replace(/\.html\s*\.html$/i, "")
+      .replace(/\.html$/i, "")
+      .replace(/_/g, " ")
+      .trim();
+  }
+
+  // Open game inside an about:blank tab with <base href> asset resolution
+  async function launchInAboutBlank(fileUrl, title, folderUrl) {
+    const win = window.open("about:blank", "_blank");
+    if (!win) {
+      alert("Pop-up blocked! Please allow pop-ups for this site.");
+      return;
+    }
+
+    win.document.write(
+      `<p style="font-family:sans-serif;color:#ccc;background:#0b0e14;margin:0;padding:20px;">Loading ${title}...</p>`
+    );
+
+    try {
+      const res = await fetch(fileUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      let html = await res.text();
+
+      // Route any jsDelivr links inside the HTML through your Worker proxy
+      html = html.replaceAll("https://cdn.jsdelivr.net/gh/", `${WORKER_ORIGIN}/gh/`);
+
+      const baseTag = `<base href="${folderUrl}">`;
+      if (/<head[^>]*>/i.test(html)) {
+        html = html.replace(/<head[^>]*>/i, (match) => match + baseTag);
+      } else {
+        html = baseTag + html;
+      }
+
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.document.title = title;
+    } catch (err) {
+      win.document.body.innerHTML = `<p style="font-family:sans-serif;color:#f87171;padding:20px;">Failed to load ${title}: ${err.message}</p>`;
+    }
+  }
+
+  function renderRepoCategories() {
+    const container = document.getElementById("sections-container");
+    const sidebar = document.getElementById("sidebar");
+    if (!container) return;
+
+    // Render in reverse order so prepend() keeps the exact order defined above
+    [...CATEGORIES].reverse().forEach((cat) => {
+      const existingSection = document.getElementById(cat.id);
+      if (existingSection) existingSection.remove();
+
+      const existingSideBtn = document.getElementById(`sidebar-${cat.id}`);
+      if (existingSideBtn) existingSideBtn.remove();
+
+      // Add quick-jump button to the alpha strip / sidebar
+      if (sidebar) {
+        const sideBtn = document.createElement("button");
+        sideBtn.id = `sidebar-${cat.id}`;
+        sideBtn.className = "sidebar-btn";
+        sideBtn.textContent = cat.shortLabel;
+        sideBtn.title = `Jump to ${cat.label}`;
+        sideBtn.onclick = () => {
+          document.getElementById(cat.id)?.scrollIntoView({ behavior: "smooth" });
+        };
+        sidebar.prepend(sideBtn);
+      }
+
+      // Create category section matching your launcher's DOM structure
+      const section = document.createElement("div");
+      section.className = "letter-section";
+      section.id = cat.id;
+
+      const header = document.createElement("div");
+      header.className = "letter-header";
+      header.textContent = `${cat.label} (${cat.files.length})`;
+      section.appendChild(header);
+
+      const btnGrid = document.createElement("div");
+      btnGrid.className = "buttons-container";
+
+      const folderUrl = BASE_URL + cat.folder.split("/").map(encodeURIComponent).join("/");
+
+      cat.files.forEach((filename) => {
+        const label = formatLabel(filename);
+        const fileUrl = buildFileUrl(cat.folder, filename);
+
+        const btn = document.createElement("input");
+        btn.type = "button";
+        btn.value = label;
+        btn.title = cat.folder + filename;
+        btn.onclick = () => launchInAboutBlank(fileUrl, label, folderUrl);
+        btnGrid.appendChild(btn);
+      });
+
+      section.appendChild(btnGrid);
+      container.prepend(section);
+    });
+  }
+
+  // Run immediately if DOM is ready, otherwise wait for load
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", renderRepoCategories);
+  } else {
+    renderRepoCategories();
+  }
+})();
