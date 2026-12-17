@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UGS Plus — Game Launcher</title>
+    <style>
+        :root {
+            --bg-primary: #0b0e14;
+            --bg-secondary: #131824;
+            --bg-elevated: #192030;
+            --bg-card: rgba(255, 255, 255, 0.035);
+            --bg-card-hover: rgba(99, 149, 255, 0.14);
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-accent: rgba(99, 149, 255, 0.45);
+            --accent: #6395ff;
+            --accent-purple: #8b5cf6;
+            --accent-green: #34d399;
+            --accent-glow: rgba(99, 149, 255, 0.22);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background:
+                radial-gradient(circle at 12% 8%, rgba(99, 149, 255, 0.12), transparent 36%),
+                radial-gradient(circle at 88% 85%, rgba(139, 92, 246, 0.1), transparent 40%),
+                var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+        }
+
+        body.viewer-open {
+            overflow: hidden;
+        }
+
+        .top-shell {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: rgba(11, 14, 20, 0.88);
+            backdrop-filter: blur(18px);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .top-header {
+            max-width: 1360px;
+            margin: 0 auto;
+            padding: 16px 24px 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-purple));
+            display: grid;
+            place-items: center;
+            font-size: 19px;
+            box-shadow: 0 4px 14px var(--accent-glow);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 21px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .controls-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            justify-content: flex-end;
+            max-width: 760px;
+        }
+
+        .search-wrapper {
+            position: relative;
+            flex: 1;
+            min-width: 200px;
+            max-width: 360px;
+        }
+
+        #searchInput {
+            width: 100%;
+            padding: 10px 36px 10px 36px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        #searchInput::placeholder {
+            color: var(--text-secondary);
+        }
+
+        #searchInput:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+        #clearSearch {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: var(--text-secondary);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            font-size: 11px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        #clearSearch:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        .action-btn {
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-subtle);
+            padding: 10px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .action-btn:hover {
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        #providerToggle.cloudflare {
+            border-color: rgba(99, 149, 255, 0.45);
+            color: var(--accent);
+        }
+
+        #providerToggle.jsdelivr {
+            border-color: rgba(52, 211, 153, 0.45);
+            color: var(--accent-green);
+        }
+
+        .tabs-row {
+            max-width: 1360px;
+            margin: 0 auto;
+            padding: 0 24px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tab-group {
+            display: flex;
+            flex-wrap: wrap;
+            background: var(--bg-secondary);
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid var(--border-subtle);
+            gap: 4px;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-secondary);
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-primary);
+        }
+
+        .tab-btn.active {
+            background: var(--bg-elevated);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            border-color: rgba(99, 149, 255, 0.35);
+        }
+
+        .tab-count {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-secondary);
+        }
+
+        .tab-btn.active .tab-count {
+            background: rgba(99, 149, 255, 0.2);
+            color: var(--accent);
+        }
+
+        .alpha-strip {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            overflow-x: auto;
+            max-width: 100%;
+            padding-bottom: 2px;
+        }
+
+        .alpha-strip::-webkit-scrollbar {
+            height: 3px;
+        }
+
+        .alpha-strip::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 3px;
+        }
+
+        .sidebar-btn {
+            min-width: 28px;
+            height: 28px;
+            padding: 0 7px;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .sidebar-btn:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--border-accent);
+            color: #fff;
+        }
+
+        .sidebar-btn.empty {
+            opacity: 0.25;
+            pointer-events: none;
+        }
+
+        .main-content {
+            max-width: 1360px;
+            margin: 0 auto;
+            padding: 26px 24px 70px;
+        }
+
+        .letter-section {
+            margin-bottom: 36px;
+            scroll-margin-top: 170px;
+        }
+
+        .letter-section.empty {
+            display: none;
+        }
+
+        .letter-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--text-primary);
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .letter-header::before {
+            content: "";
+            width: 4px;
+            height: 20px;
+            border-radius: 4px;
+            background: linear-gradient(180deg, var(--accent), var(--accent-purple));
+        }
+
+        .letter-section[id^="section-repo-"] .letter-header::before {
+            background: linear-gradient(180deg, #34d399, #6395ff);
+        }
+
+        .buttons-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+            gap: 12px;
+        }
+
+        input[type="button"] {
+            appearance: none;
+            -webkit-appearance: none;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            padding: 14px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+            width: 100%;
+            color: var(--text-primary);
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        input[type="button"]:hover {
+            transform: translateY(-2px);
+            background: var(--bg-card-hover);
+            border-color: var(--border-accent);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3), 0 0 12px var(--accent-glow);
+            color: #ffffff;
+        }
+
+        .letter-section[id^="section-repo-"] input[type="button"] {
+            border-color: rgba(52, 211, 153, 0.2);
+            background: rgba(52, 211, 153, 0.04);
+        }
+
+        .letter-section[id^="section-repo-"] input[type="button"]:hover {
+            border-color: rgba(52, 211, 153, 0.55);
+            background: rgba(52, 211, 153, 0.12);
+        }
+
+        /* In-Launcher Viewer Overlay */
+        #gameViewer {
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            background: var(--bg-primary);
+            display: none;
+            flex-direction: column;
+        }
+
+        #gameViewer.active {
+            display: flex;
+        }
+
+        .viewer-bar {
+            height: 54px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 0 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .viewer-left,
+        .viewer-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .viewer-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 34vw;
+        }
+
+        .viewer-btn {
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            border: 1px solid var(--border-subtle);
+            padding: 7px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: all 0.16s ease;
+        }
+
+        .viewer-btn:hover {
+            border-color: var(--border-accent);
+            background: var(--bg-card-hover);
+        }
+
+        .viewer-btn.primary {
+            border-color: rgba(99, 149, 255, 0.45);
+            color: var(--accent);
+        }
+
+        .viewer-frame-wrap {
+            flex: 1;
+            position: relative;
+            background: #000;
+        }
+
+        #viewerFrame {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+            background: #000;
+        }
+
+        #noResultsBanner {
+            display: none;
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-secondary);
+            background: var(--bg-card);
+            border: 1px dashed var(--border-subtle);
+            border-radius: 16px;
+            margin-top: 20px;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-accent);
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.22s ease;
+            z-index: 4000;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        #backToTop {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            font-size: 17px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+            transition: all 0.2s ease;
+            z-index: 950;
+        }
+
+        #backToTop:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        @media (max-width: 768px) {
+            .top-header {
+                padding: 14px 16px 10px;
+            }
+            .tabs-row {
+                padding: 0 16px 10px;
+            }
+            .main-content {
+                padding: 20px 16px 50px;
+            }
+            .buttons-container {
+                grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+                gap: 8px;
+            }
+            .viewer-title {
+                display: none;
+            }
+            .viewer-btn span.btn-label {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="top-shell">
+        <header class="top-header">
+            <div class="brand">
+                <div class="brand-icon">🎮</div>
+                <h1>UGS Plus Launcher</h1>
+            </div>
+
+            <div class="controls-bar">
+                <div class="search-wrapper">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" placeholder="Search games... (Press /)" id="searchInput" autocomplete="off">
+                    <button id="clearSearch" title="Clear search">✕</button>
+                </div>
+                <button class="action-btn cloudflare" id="providerToggle" onclick="toggleProvider()" title="Switch script provider between Cloudflare Worker and jsDelivr">
+                    Provider: Cloudflare
+                </button>
+                <button class="action-btn" id="reloadBtn" onclick="reloadAllScripts()">↻ Reload</button>
+            </div>
+        </header>
+
+        <div class="tabs-row">
+            <div class="tab-group" role="tablist" id="tabGroup">
+                <button class="tab-btn active" data-tab="all" onclick="switchTab('all')">
+                    All Games <span class="tab-count" id="count-all">0</span>
+                </button>
+                <button class="tab-btn" data-tab="library" onclick="switchTab('library')">
+                    A–Z Library <span class="tab-count" id="count-library">0</span>
+                </button>
+            </div>
+
+            <div class="alpha-strip" id="sidebar"></div>
+        </div>
+    </div>
+
+    <main class="main-content">
+        <div id="sections-container"></div>
+        <div id="noResultsBanner">No games matched your current tab and search filter.</div>
+    </main>
+
+    <!-- In-Launcher Game Viewer -->
+    <section id="gameViewer" aria-hidden="true">
+        <div class="viewer-bar">
+            <div class="viewer-left">
+                <button type="button" class="viewer-btn" onclick="closeViewer()" title="Back to Launcher">
+                    ← <span class="btn-label">Back</span>
+                </button>
+                <button type="button" class="viewer-btn" onclick="reloadViewer()" title="Reload game">
+                    ↻ <span class="btn-label">Reload</span>
+                </button>
+                <div class="viewer-title" id="viewerTitle">Game</div>
+            </div>
+
+            <div class="viewer-right">
+                <button type="button" class="viewer-btn" onclick="downloadCurrentGame()" title="Download HTML file">
+                    ⬇ <span class="btn-label">Download</span>
+                </button>
+                <button type="button" class="viewer-btn" onclick="copyCurrentBase64Link()" title="Copy data:text/html;base64 fullscreen iframe link">
+                    📋 <span class="btn-label">Copy Link</span>
+                </button>
+                <button type="button" class="viewer-btn" onclick="toggleViewerFullscreen()" title="Fullscreen">
+                    ⛶ <span class="btn-label">Fullscreen</span>
+                </button>
+                <button type="button" class="viewer-btn primary" onclick="openCurrentInNewTab()" title="Open in a new about:blank tab">
+                    ↗ <span class="btn-label">Open in New Tab</span>
+                </button>
+            </div>
+        </div>
+        <div class="viewer-frame-wrap" id="viewerFrameWrap">
+            <iframe
+                id="viewerFrame"
+                allowfullscreen
+                allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write"
+            ></iframe>
+        </div>
+    </section>
+
+    <div id="toast"></div>
+    <button id="backToTop" title="Back to top" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })">↑</button>
+
+    <script>
+        const WORKER_ORIGIN = "https://ugs.jack-napoleon-7ec.workers.dev";
+        const WORKER_CUSTOM_REPO = `${WORKER_ORIGIN}/custom-repo.js`;
+        const JSDELIVR_CUSTOM_REPO = "https://cdn.jsdelivr.net/gh/OberonFTW/UGS-Plus@main/custom-repo.js";
+
+        // Always default to Cloudflare on load
+        let scriptProvider = "cloudflare";
+        localStorage.setItem("ugs_provider", "cloudflare");
+
+        let currentTab = "all";
+        let activeGameBtn = null;
+        let activeGameUrl = "";
+        const originalHandlers = new WeakMap();
+
+        const searchInput = document.getElementById("searchInput");
+        const clearBtn = document.getElementById("clearSearch");
+        const backToTopBtn = document.getElementById("backToTop");
+        const noResultsBanner = document.getElementById("noResultsBanner");
+        const alphaStrip = document.getElementById("sidebar");
+        const tabGroup = document.getElementById("tabGroup");
+        const providerToggleBtn = document.getElementById("providerToggle");
+        const toastEl = document.getElementById("toast");
+
+        const gameViewer = document.getElementById("gameViewer");
+        const viewerTitle = document.getElementById("viewerTitle");
+        const viewerFrame = document.getElementById("viewerFrame");
+        const viewerFrameWrap = document.getElementById("viewerFrameWrap");
+        let toastTimer = null;
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+        }
+
+        function updateProviderButton() {
+            const isCF = scriptProvider === "cloudflare";
+            providerToggleBtn.textContent = isCF ? "Provider: Cloudflare" : "Provider: jsDelivr";
+            providerToggleBtn.classList.toggle("cloudflare", isCF);
+            providerToggleBtn.classList.toggle("jsdelivr", !isCF);
+        }
+
+        function toggleProvider() {
+            scriptProvider = scriptProvider === "cloudflare" ? "jsdelivr" : "cloudflare";
+            localStorage.setItem("ugs_provider", scriptProvider);
+            updateProviderButton();
+            reloadAllScripts();
+            showToast(`Switched provider to ${scriptProvider === "cloudflare" ? "Cloudflare Worker" : "jsDelivr"}`);
+        }
+
+        function loadScripts(cacheBust = `?t=${Date.now()}`) {
+            document.getElementById("worker-games-script")?.remove();
+            document.getElementById("custom-repo-script")?.remove();
+
+            const gamesScript = document.createElement("script");
+            gamesScript.id = "worker-games-script";
+            gamesScript.src = `${WORKER_ORIGIN}/games.js${cacheBust}`;
+            document.body.appendChild(gamesScript);
+
+            const customScript = document.createElement("script");
+            customScript.id = "custom-repo-script";
+
+            if (scriptProvider === "jsdelivr") {
+                customScript.src = `${JSDELIVR_CUSTOM_REPO}${cacheBust}`;
+                customScript.onerror = function () {
+                    console.warn("jsDelivr failed, falling back to Cloudflare Worker...");
+                    const fallback = document.createElement("script");
+                    fallback.id = "custom-repo-script";
+                    fallback.src = `${WORKER_CUSTOM_REPO}${cacheBust}`;
+                    document.body.appendChild(fallback);
+                };
+            } else {
+                customScript.src = `${WORKER_CUSTOM_REPO}${cacheBust}`;
+                customScript.onerror = function () {
+                    console.warn("Cloudflare Worker failed, falling back to jsDelivr...");
+                    const fallback = document.createElement("script");
+                    fallback.id = "custom-repo-script";
+                    fallback.src = `${JSDELIVR_CUSTOM_REPO}${cacheBust}`;
+                    document.body.appendChild(fallback);
+                };
+            }
+
+            document.body.appendChild(customScript);
+        }
+
+        function reloadAllScripts() {
+            loadScripts(`?t=${Date.now()}`);
+        }
+
+        function resolveGameUrl(btn) {
+            const rawPath = (btn.title || "").trim();
+            if (/^https?:\/\//i.test(rawPath)) return rawPath;
+            if (rawPath && rawPath.toLowerCase().endsWith(".html")) {
+                const encoded = rawPath.split("/").map(encodeURIComponent).join("/");
+                return `${WORKER_ORIGIN}/${encoded}`;
+            }
+            const safeName = encodeURIComponent(btn.value.trim());
+            return `${WORKER_ORIGIN}/${safeName}.html`;
+        }
+
+        function openInViewer(btn) {
+            activeGameBtn = btn;
+            activeGameUrl = resolveGameUrl(btn);
+            viewerTitle.textContent = btn.value;
+            viewerFrame.src = activeGameUrl;
+            gameViewer.classList.add("active");
+            gameViewer.setAttribute("aria-hidden", "false");
+            document.body.classList.add("viewer-open");
+        }
+
+        function closeViewer() {
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {});
+            }
+            gameViewer.classList.remove("active");
+            gameViewer.setAttribute("aria-hidden", "true");
+            document.body.classList.remove("viewer-open");
+            viewerFrame.src = "about:blank";
+            activeGameBtn = null;
+            activeGameUrl = "";
+        }
+
+        function reloadViewer() {
+            if (!activeGameUrl) return;
+            viewerFrame.src = activeGameUrl;
+        }
+
+        function toggleViewerFullscreen() {
+            if (!document.fullscreenElement) {
+                viewerFrameWrap.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        }
+
+        function openCurrentInNewTab() {
+            if (!activeGameBtn) return;
+            const origHandler = originalHandlers.get(activeGameBtn);
+            if (typeof origHandler === "function") {
+                origHandler.call(activeGameBtn);
+            } else {
+                window.open(activeGameUrl, "_blank");
+            }
+        }
+
+        async function downloadCurrentGame() {
+            if (!activeGameBtn || !activeGameUrl) return;
+            const btn = activeGameBtn;
+            const filename = (btn.title && btn.title.includes("/")
+                ? btn.title.split("/").pop()
+                : `${btn.value}.html`).replace(/[/\\?%*:|"<>]/g, "_");
+
+            showToast(`Downloading ${btn.value}...`);
+            try {
+                const res = await fetch(activeGameUrl);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const blob = await res.blob();
+                const objUrl = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = objUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+            } catch (err) {
+                showToast(`Download failed: ${err.message}`);
+            }
+        }
+
+        async function copyCurrentBase64Link() {
+            if (!activeGameBtn || !activeGameUrl) return;
+            const embedHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;overflow:hidden}</style></head><body><iframe src="${activeGameUrl}" allowfullscreen></iframe></body></html>`;
+            const base64 = btoa(unescape(encodeURIComponent(embedHtml)));
+            const dataUri = `data:text/html;base64,${base64}`;
+
+            try {
+                await navigator.clipboard.writeText(dataUri);
+                showToast(`Copied data: link for ${activeGameBtn.value}`);
+            } catch {
+                prompt("Copy your data:text/html;base64 link:", dataUri);
+            }
+        }
+
+        function bindInLauncherViewer() {
+            const buttons = document.querySelectorAll('#sections-container input[type="button"]');
+            buttons.forEach((btn) => {
+                if (btn.dataset.viewerBound === "1") return;
+                btn.dataset.viewerBound = "1";
+
+                if (typeof btn.onclick === "function") {
+                    originalHandlers.set(btn, btn.onclick);
+                }
+
+                btn.onclick = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openInViewer(btn);
+                };
+            });
+        }
+
+        function switchTab(tabId) {
+            currentTab = tabId;
+            document.querySelectorAll(".tab-btn").forEach((btn) => {
+                btn.classList.toggle("active", btn.dataset.tab === tabId);
+            });
+
+            alphaStrip.style.display = tabId === "all" || tabId === "library" ? "flex" : "none";
+            applyFilters();
+        }
+
+        function syncCategoryTabs() {
+            const repoSections = Array.from(document.querySelectorAll('.letter-section[id^="section-repo-"]'));
+            const allButtonsCount = document.querySelectorAll('#sections-container input[type="button"]').length;
+            let repoButtonsCount = 0;
+
+            repoSections.forEach((section) => {
+                const count = section.querySelectorAll('input[type="button"]').length;
+                repoButtonsCount += count;
+
+                const existingTab = tabGroup.querySelector(`.tab-btn[data-tab="${section.id}"]`);
+                const rawTitle = section.querySelector(".letter-header")?.textContent || section.id;
+                const cleanTitle = rawTitle.replace(/\s*\(\d+\)\s*$/, "").trim();
+
+                if (existingTab) {
+                    const countBadge = existingTab.querySelector(".tab-count");
+                    if (countBadge) countBadge.textContent = count;
+                } else {
+                    const btn = document.createElement("button");
+                    btn.className = "tab-btn";
+                    btn.dataset.tab = section.id;
+                    btn.onclick = () => switchTab(section.id);
+                    btn.innerHTML = `${cleanTitle} <span class="tab-count">${count}</span>`;
+                    tabGroup.appendChild(btn);
+                }
+            });
+
+            document.getElementById("count-all").textContent = allButtonsCount;
+            document.getElementById("count-library").textContent = Math.max(0, allButtonsCount - repoButtonsCount);
+        }
+
+        function applyFilters() {
+            const query = searchInput.value.toLowerCase().trim();
+            clearBtn.style.display = query ? "flex" : "none";
+
+            const sections = document.querySelectorAll(".letter-section");
+            let totalVisibleSections = 0;
+
+            sections.forEach((section) => {
+                const isRepoSection = section.id.startsWith("section-repo-");
+
+                const allowedByTab =
+                    currentTab === "all" ||
+                    (currentTab === "library" && !isRepoSection) ||
+                    currentTab === section.id;
+
+                if (!allowedByTab) {
+                    section.style.display = "none";
+                    return;
+                }
+
+                const buttons = section.querySelectorAll('input[type="button"]');
+                let anyVisible = false;
+
+                buttons.forEach((btn) => {
+                    const label = btn.value.toLowerCase();
+                    const matches = query === "" || label.includes(query);
+                    btn.style.display = matches ? "" : "none";
+                    if (matches) anyVisible = true;
+                });
+
+                section.style.display = anyVisible ? "" : "none";
+                if (anyVisible) totalVisibleSections++;
+            });
+
+            noResultsBanner.style.display = totalVisibleSections === 0 ? "block" : "none";
+        }
+
+        const observer = new MutationObserver(() => {
+            bindInLauncherViewer();
+            syncCategoryTabs();
+            applyFilters();
+        });
+        observer.observe(document.getElementById("sections-container"), { childList: true, subtree: true });
+
+        searchInput.addEventListener("input", applyFilters);
+
+        clearBtn.addEventListener("click", () => {
+            searchInput.value = "";
+            applyFilters();
+            searchInput.focus();
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (gameViewer.classList.contains("active")) {
+                if (e.key === "Escape" && !document.fullscreenElement) {
+                    closeViewer();
+                }
+                return;
+            }
+            if (e.key === "/" && document.activeElement !== searchInput) {
+                e.preventDefault();
+                searchInput.focus();
+            } else if (e.key === "Escape" && document.activeElement === searchInput) {
+                searchInput.value = "";
+                applyFilters();
+                searchInput.blur();
+            }
+        });
+
+        window.addEventListener("scroll", () => {
+            backToTopBtn.style.display = window.scrollY > 350 ? "flex" : "none";
+        });
+
+        updateProviderButton();
+        loadScripts();
+    </script>
+</body>
+</html>
