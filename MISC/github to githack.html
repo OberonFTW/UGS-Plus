@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub to GitHack Converter</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f6f8fa;
+            color: #24292f;
+        }
+        .container {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            border: 1px solid #d0d7de;
+        }
+        h2 { margin-top: 0; color: #0969da; }
+        label { font-weight: 600; display: block; margin-bottom: 8px; }
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+        button {
+            color: white;
+            border: 1px solid rgba(27, 31, 36, 0.15);
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+        .btn-convert { background-color: #0969da; }
+        .btn-convert:hover { background-color: #0c61c9; }
+        .btn-open { background-color: #2da44e; }
+        .btn-open:hover { background-color: #2c974b; }
+        .result-box {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f0f3f6;
+            border-radius: 6px;
+            border: 1px solid #d0d7de;
+        }
+        .result-box a {
+            color: #0969da;
+            word-break: break-all;
+            font-family: monospace;
+            display: block;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>GitHub → GitHack Link Generator</h2>
+    <p style="font-size: 14px; color: #57606a;">Convert any GitHub file link to a rawcdn.githack link.</p>
+    
+    <label for="githubUrl">Paste GitHub URL:</label>
+    <input type="text" id="githubUrl" placeholder="Paste link here...">
+
+    <button class="btn-convert" onclick="convertLink()">Convert Link</button>
+
+    <div id="resultContainer" class="result-box" style="display: none;">
+        <label>GitHack Production URL:</label>
+        <a id="githackLink" href="#" target="_blank"></a>
+        <button class="btn-open" onclick="openLink()">Open in New Tab ↗</button>
+    </div>
+</div>
+
+<script>
+function convertLink() {
+    let inputUrl = document.getElementById('githubUrl').value.trim();
+    const resultContainer = document.getElementById('resultContainer');
+    const githackLink = document.getElementById('githackLink');
+
+    if (!inputUrl) {
+        alert("Please paste a link first!");
+        return;
+    }
+
+    try {
+        // Clean up common URL variations (raw links, desktop links, etc.)
+        let cleanUrl = inputUrl
+            .replace('raw.githubusercontent.com', 'github.com') // Normalize raw links
+            .replace('/blob/', '/')                              // Strip out /blob/
+            .replace('/raw/', '/');                              // Strip out /raw/
+
+        // Make sure it actually targets github.com before replacing
+        if (cleanUrl.includes('github.com')) {
+            let finalUrl = cleanUrl.replace('github.com', 'rawcdn.githack.com');
+            
+            // Output the link
+            githackLink.href = finalUrl;
+            githackLink.innerText = finalUrl;
+            resultContainer.style.display = 'block';
+        } else {
+            alert("That doesn't look like a GitHub link. Please check it and try again.");
+        }
+    } catch (error) {
+        alert("An error occurred: " + error.message);
+    }
+}
+
+function openLink() {
+    const finalUrl = document.getElementById('githackLink').href;
+    if (finalUrl && finalUrl !== window.location.href + '#') {
+        window.open(finalUrl, '_blank');
+    }
+}
+</script>
+
+</body>
+</html>
