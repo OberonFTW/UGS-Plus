@@ -165,21 +165,8 @@
   }
 
   async function fetchWithFallback(folder, filename) {
-    const isEagler = folder.toLowerCase().includes("eaglercraft");
     const jsDelivrUrl = buildFileUrl(JSDELIVR_BASE, folder, filename);
     const workerUrl = buildFileUrl(WORKER_BASE, folder, filename);
-
-    // Go straight to Cloudflare Worker for Eaglercraft since jsDelivr blocks files >20MB
-    if (isEagler) {
-      const res = await fetch(workerUrl);
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return {
-        html: await res.text(),
-        baseUrl: WORKER_BASE + folder.split("/").map(encodeURIComponent).join("/"),
-        usedFallback: true,
-        isEagler: true
-      };
-    }
 
     try {
       const res = await fetch(jsDelivrUrl);
@@ -187,8 +174,7 @@
         return {
           html: await res.text(),
           baseUrl: JSDELIVR_BASE + folder.split("/").map(encodeURIComponent).join("/"),
-          usedFallback: false,
-          isEagler: false
+          usedFallback: false
         };
       }
       throw new Error(`jsDelivr HTTP ${res.status}`);
@@ -198,8 +184,7 @@
       return {
         html: await res.text(),
         baseUrl: WORKER_BASE + folder.split("/").map(encodeURIComponent).join("/"),
-        usedFallback: true,
-        isEagler: false
+        usedFallback: true
       };
     }
   }
@@ -211,6 +196,21 @@
       return;
     }
 
+    const isEagler = folder.toLowerCase().includes("eaglercraft");
+
+    // Stream large Eaglercraft clients directly inside a full-screen iframe in about:blank
+    if (isEagler) {
+      const workerUrl = buildFileUrl(WORKER_BASE, folder, filename);
+      win.document.open();
+      win.document.write(
+        `<!DOCTYPE html><html><head><title>${title}</title>` +
+        `<style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:none;overflow:hidden;background:#000;}</style>` +
+        `</head><body><iframe src="${workerUrl}" allowfullscreen allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write"></iframe></body></html>`
+      );
+      win.document.close();
+      return;
+    }
+
     win.document.write(
       `<p style="font-family:sans-serif;color:#ccc;background:#0b0e14;margin:0;padding:20px;">Loading ${title}...</p>`
     );
@@ -219,7 +219,7 @@
       const result = await fetchWithFallback(folder, filename);
       let html = result.html;
 
-      if (result.usedFallback && !result.isEagler) {
+      if (result.usedFallback) {
         html = html.replaceAll("https://cdn.jsdelivr.net/gh/", `${WORKER_ORIGIN}/gh/`);
       }
 
