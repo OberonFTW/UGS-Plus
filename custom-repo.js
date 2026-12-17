@@ -151,9 +151,26 @@
     }
   ];
 
+  function encodePath(path) {
+    return path
+      .split("/")
+      .filter(Boolean)
+      .map((seg) => {
+        try {
+          return encodeURIComponent(decodeURIComponent(seg));
+        } catch {
+          return encodeURIComponent(seg);
+        }
+      })
+      .join("/");
+  }
+
   function buildFileUrl(base, folder, filename) {
-    const fullPath = folder + filename;
-    return base + fullPath.split("/").map(encodeURIComponent).join("/");
+    return base + encodePath(folder + filename);
+  }
+
+  function buildFolderUrl(base, folder) {
+    return base + encodePath(folder) + "/";
   }
 
   function formatLabel(filename) {
@@ -173,7 +190,7 @@
       if (res.ok) {
         return {
           html: await res.text(),
-          baseUrl: JSDELIVR_BASE + folder.split("/").map(encodeURIComponent).join("/"),
+          baseUrl: buildFolderUrl(JSDELIVR_BASE, folder),
           usedFallback: false
         };
       }
@@ -183,7 +200,7 @@
       if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
       return {
         html: await res.text(),
-        baseUrl: WORKER_BASE + folder.split("/").map(encodeURIComponent).join("/"),
+        baseUrl: buildFolderUrl(WORKER_BASE, folder),
         usedFallback: true
       };
     }
@@ -198,7 +215,7 @@
 
     const isEagler = folder.toLowerCase().includes("eaglercraft");
 
-    // Stream large Eaglercraft clients directly inside a full-screen iframe in about:blank
+    // Stream large / LFS Eaglercraft clients directly through the Worker in a fullscreen iframe
     if (isEagler) {
       const workerUrl = buildFileUrl(WORKER_BASE, folder, filename);
       win.document.open();
