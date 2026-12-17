@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Web IDE & Terminal</title>
+    
+    <!-- Monaco Editor CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.38.0/min/vs/editor/ui/monaco-body.min.css">
+
+    <!-- 1. Pyodide MUST load BEFORE Monaco's AMD loader to avoid global module conflicts -->
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js"></script>
+    
+    <!-- 2. JSZip for Exporting Projects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <!-- 3. Monaco Loader (Loaded last) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.38.0/min/vs/loader.min.js"></script>
+
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; height: 100vh; background-color: #1e1e1e; color: #cccccc; display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* Top Navigation Bar */
+        header { background-color: #323233; height: 45px; display: flex; align-items: center; justify-content: space-between; padding: 0 15px; border-bottom: 1px solid #252526; }
+        .nav-group { display: flex; align-items: center; gap: 10px; }
+        select, button { background: #3c3c3c; color: #fff; border: 1px solid #555; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 13px; }
+        select:hover, button:hover { background: #4a4a4a; }
+        button.primary { background: #0e639c; border-color: #1177bb; }
+        button.primary:hover { background: #1177bb; }
+        
+        /* Main Layout */
+        #container { display: flex; flex: 1; overflow: hidden; }
+        
+        /* Sidebar / File Explorer */
+        #sidebar { width: 240px; background-color: #252526; border-right: 1px solid #1e1e1e; display: flex; flex-direction: column; }
+        .sidebar-header { padding: 10px; font-weight: bold; font-size: 11px; text-transform: uppercase; color: #888; display: flex; justify-content: space-between; align-items: center; }
+        .sidebar-actions { display: flex; gap: 5px; }
+        .sidebar-actions button { padding: 2px 6px; font-size: 11px; }
+        #file-tree { flex: 1; overflow-y: auto; padding: 5px; font-size: 13px; }
+        .tree-item { padding: 5px 8px; cursor: pointer; border-radius: 3px; display: flex; justify-content: space-between; align-items: center; word-break: break-all; }
+        .tree-item:hover { background-color: #2a2d2e; }
+        .tree-item.active { background-color: #37373d; color: #fff; }
+        .tree-item-name { display: flex; align-items: center; gap: 8px; }
+        .file-icon { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+        .tree-item .delete-btn { opacity: 0; color: #ff5555; font-weight: bold; cursor: pointer; margin-left: 5px; }
+        .tree-item:hover .delete-btn { opacity: 1; }
+        .folder-item { font-weight: bold; color: #e5c07b; }
+        
+        /* File Extension Icon Colors */
+        .icon-py { color: #3776ab; }
+        .icon-js { color: #f7df1e; }
+        .icon-json { color: #cbd5e1; }
+        .icon-html { color: #e34f26; }
+        .icon-css { color: #1572b6; }
+        .icon-txt { color: #a0aec0; }
+        .icon-folder { color: #e5c07b; }
+
+        /* Editor & Terminal Panel */
+        #workspace { flex: 1; display: flex; flex-direction: column; background: #1e1e1e; }
+        #tabs { display: flex; background: #2d2d2d; overflow-x: auto; height: 35px; border-bottom: 1px solid #1e1e1e; }
+        .tab { padding: 8px 15px; font-size: 12px; background: #2d2d2d; color: #969696; border-right: 1px solid #252526; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .tab.active { background: #1e1e1e; color: #ffffff; border-top: 2px solid #007acc; }
+        .tab .close-tab { cursor: pointer; font-size: 11px; }
+        
+        #editor-container { flex: 1; width: 100%; height: 100%; }
+        
+        /* Terminal */
+        #terminal-panel { height: 230px; background-color: #181818; border-top: 1px solid #333; display: flex; flex-direction: column; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; cursor: text; }
+        #terminal-header { background: #252526; padding: 5px 12px; font-size: 11px; text-transform: uppercase; color: #aaa; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; cursor: default; }
+        #terminal-output { flex: 1; padding: 10px; overflow-y: auto; color: #cccccc; white-space: pre-wrap; word-break: break-all; }
+        #terminal-input-line { display: flex; padding: 8px 10px; background: #111111; align-items: center; border-top: 1px solid #222; }
+        #terminal-prompt { color: #4ec9b0; margin-right: 8px; font-weight: bold; user-select: none; }
+        #terminal-input { flex: 1; background: transparent; border: none; outline: none; color: #ffffff; font-family: inherit; font-size: 13px; height: 20px; }
+        
+        .status-badge { font-size: 11px; padding: 2px 6px; border-radius: 10px; background: #444; color: #ccc; }
+        .status-badge.ready { background: #2e6f40; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="nav-group">
+            <strong>Python IDE</strong>
+            <label for="project-select" style="font-size: 12px; margin-left: 10px;">Project:</label>
+            <select id="project-select" onchange="switchProject(this.value)"></select>
+            <button onclick="createNewProject()">+ New Project</button>
+        </div>
+        <div class="nav-group">
+            <span id="pyodide-status" class="status-badge">Loading Python Engine...</span>
+            <button onclick="exportProjectZip()" class="primary">📦 Export ZIP</button>
+        </div>
+    </header>
+
+    <div id="container">
+        <!-- Sidebar File Explorer -->
+        <div id="sidebar">
+            <div class="sidebar-header">
+                <span>Explorer</span>
+                <div class="sidebar-actions">
+                    <button onclick="promptCreateFile()" title="New File">+ File</button>
+                    <button onclick="promptCreateFolder()" title="New Folder">+ Folder</button>
+                </div>
+            </div>
+            <div id="file-tree"></div>
+        </div>
+
+        <!-- Main Workspace -->
+        <div id="workspace">
+            <div id="tabs"></div>
+            <div id="editor-container"></div>
+            
+            <!-- Integrated Terminal -->
+            <div id="terminal-panel" onclick="focusTerminalInput()">
+                <div id="terminal-header" onclick="event.stopPropagation()">
+                    <span>Terminal / Output Window</span>
+                    <button onclick="clearTerminal()" style="padding: 1px 5px; font-size: 10px;">Clear</button>
+                </div>
+                <div id="terminal-output"></div>
+                <div id="terminal-input-line" onclick="event.stopPropagation()">
+                    <span id="terminal-prompt">$</span>
+                    <input type="text" id="terminal-input" placeholder="Type command here (e.g. python assembler.py -i code.asm -o out.bin)" onkeydown="handleTerminalKey(event)" autocomplete="off" spellcheck="false">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let pyodide = null;
+        let editor = null;
+        let currentProject = "DefaultProject";
+        let activeFilePath = null;
+        let openTabs = [];
+        
+        let projects = JSON.parse(localStorage.getItem('py_ide_projects')) || {
+            "DefaultProject": {
+                "main.py": "import sys\nimport os\n\nprint('Hello from Pyodide Python WASM Engine!')\nprint('System arguments passed:', sys.argv)\nprint('Current Directory:', os.getcwd())\n",
+                "helper.py": "def greet(name):\n    return f'Hello, {name}!'\n",
+                "notes.txt": "You can add files with any extension and execute Python scripts using arguments in the terminal below!"
+            }
+        };
+
+        function getFileIconSVG(path) {
+            if (path.endsWith('/')) {
+                return `<svg class="file-icon icon-folder" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
+            }
+            const ext = path.split('.').pop().toLowerCase();
+            switch (ext) {
+                case 'py':
+                    return `<svg class="file-icon icon-py" viewBox="0 0 24 24" fill="currentColor"><path d="M11.95 2c-5.17 0-4.85 2.25-4.85 2.25l.03 2.33h4.91v.7H5.21S2 6.91 2 12.1c0 5.19 2.8 5.02 2.8 5.02h1.67v-2.36s-.09-2.82 2.77-2.82h4.75s2.68.04 2.68-2.58V4.65S17.15 2 11.95 2zm-2.6 1.5c.48 0 .87.39.87.87 0 .48-.39.87-.87.87-.48 0-.87-.39-.87-.87 0-.48.39-.87.87-.87zm2.7 18.5c5.17 0 4.85-2.25 4.85-2.25l-.03-2.33H11.96v-.7h6.83S22 17.09 22 11.9c0-5.19-2.8-5.02-2.8-5.02h-1.67v2.36s.09 2.82-2.77 2.82H10.01s-2.68-.04-2.68 2.58v4.84S7.4 22 12.05 22zm2.6-1.5c-.48 0-.87-.39-.87-.87 0-.48-.39-.87.87-.87.48 0 .87.39.87.87 0 .48-.39.87-.87.87z"/></svg>`;
+                case 'js':
+                    return `<svg class="file-icon icon-js" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h18v18H3V3zm11.5 12.5c0-.85-.5-1.5-1.5-2l-.8-.4c-.5-.25-.7-.45-.7-.75 0-.35.3-.6.8-.6.55 0 .9.25 1.15.65l1.2-.75c-.45-.75-1.2-1.2-2.35-1.2-1.45 0-2.35.9-2.35 2 0 .95.5 1.55 1.6 2.05l.75.35c.65.3.85.5.85.9 0 .45-.4.75-1.05.75-.85 0-1.3-.45-1.6-1.05l-1.2.7c.45 1.05 1.45 1.65 2.8 1.65 1.65 0 2.55-.85 2.55-2.2zm4.5 0c0-1.5-1-2.2-2.5-2.8l-.5-.2c-.5-.2-.7-.35-.7-.65 0-.3.25-.5.7-.5.5 0 .85.2 1.1.55l1.15-.75c-.45-.7-1.2-1.1-2.25-1.1-1.4 0-2.3.85-2.3 2 0 .95.55 1.5 1.5 1.9l.65.25c.6.25.8.45.8.8 0 .4-.35.7-.95.7-.8 0-1.25-.4-1.55-.95l-1.2.7c.4 1 1.4 1.6 2.75 1.6 1.7 0 2.65-.85 2.65-2.25z"/></svg>`;
+                case 'json':
+                    return `<svg class="file-icon icon-json" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2H5zm4 4h2v2H9V7zm0 4h2v2H9v-2zm0 4h2v2H9v-2zm4-8h2v2h-2V7zm0 4h2v2h-2v-2zm0 4h2v2h-2v-2z"/></svg>`;
+                case 'html':
+                    return `<svg class="file-icon icon-html" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.56l3.66-1.01.49-5.55H9.68l.17-2h6.15l.18-2H7.66l.53 6h5.83l-.17 1.9-1.85.5-1.85-.5-.12-1.37H8.05l.24 2.89L12 17.56zM3 2h18l-1.62 18L12 22l-7.38-2L3 2z"/></svg>`;
+                case 'css':
+                    return `<svg class="file-icon icon-css" viewBox="0 0 24 24" fill="currentColor"><path d="M9.62 12l.18-2h6.2l.18-2H4.12l1.1 12.35L12 22l6.78-1.65L20 2H4l.18 2h13.8l-.18 2H9.26l.18 2h8.02l-.53 6-4.93 1.35-4.93-1.35-.32-3.65h2.02l.14 1.65 3.09.83 3.09-.83.27-3H9.62z"/></svg>`;
+                default:
+                    return `<svg class="file-icon icon-txt" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>`;
+            }
+        }
+
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.38.0/min/vs' }});
+        require(['vs/editor/editor.main'], function() {
+            editor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: '',
+                language: 'python',
+                theme: 'vs-dark',
+                automaticLayout: true,
+                fontSize: 14,
+                minimap: { enabled: false }
+            });
+
+            editor.onDidChangeModelContent(() => {
+                if (activeFilePath && projects[currentProject][activeFilePath] !== undefined) {
+                    projects[currentProject][activeFilePath] = editor.getValue();
+                    saveProjects();
+                    syncPyodideFS();
+                }
+            });
+
+            initApp();
+        });
+
+        async function initPyodideEngine() {
+            try {
+                pyodide = await loadPyodide();
+                await pyodide.loadPackage("micropip");
+                document.getElementById('pyodide-status').innerText = "Python Ready";
+                document.getElementById('pyodide-status').classList.add('ready');
+                printTerminalOutput("[System] Python environment initialized successfully.\nType 'python <filename> [args...]' or 'pip install <package>' in the terminal below.\n\n");
+                syncPyodideFS();
+            } catch (err) {
+                document.getElementById('pyodide-status').innerText = "Python Load Error";
+                printTerminalOutput(`[System Error] Failed to load Pyodide: ${err.message}\n`);
+            }
+        }
+
+        // Push JS files -> Pyodide Virtual Filesystem
+        function syncPyodideFS() {
+            if (!pyodide) return;
+            const files = projects[currentProject];
+            for (let path in files) {
+                const parts = path.split('/');
+                if (parts.length > 1) {
+                    let dirPath = "";
+                    for (let i = 0; i < parts.length - 1; i++) {
+                        dirPath += (i === 0 ? "" : "/") + parts[i];
+                        try { pyodide.FS.mkdir(dirPath); } catch(e) {}
+                    }
+                }
+                try {
+                    pyodide.FS.writeFile(path, files[path] || "");
+                } catch(e) {}
+            }
+        }
+
+        // Pull Pyodide Virtual Filesystem -> JS projects & sidebar tree
+        function syncFromPyodideFS() {
+            if (!pyodide) return;
+
+            function scanDirectory(dirPath) {
+                try {
+                    const entries = pyodide.FS.readdir(dirPath);
+                    for (let name of entries) {
+                        // Skip Pyodide internal system directories
+                        if (name === '.' || name === '..' || name === 'tmp' || name === 'home' || 
+                            name === 'dev' || name === 'proc' || name === 'sys' || name === 'lib') {
+                            continue;
+                        }
+
+                        const fullPath = dirPath === '.' ? name : `${dirPath}/${name}`;
+                        const stat = pyodide.FS.stat(fullPath);
+
+                        if (pyodide.FS.isDir(stat.mode)) {
+                            const folderKey = fullPath.endsWith('/') ? fullPath : fullPath + '/';
+                            if (projects[currentProject][folderKey] === undefined) {
+                                projects[currentProject][folderKey] = null;
+                            }
+                            scanDirectory(fullPath);
+                        } else if (pyodide.FS.isFile(stat.mode)) {
+                            // Read content generated by Python script
+                            const content = pyodide.FS.readFile(fullPath, { encoding: 'utf8' });
+                            projects[currentProject][fullPath] = content;
+                        }
+                    }
+                } catch (e) {
+                    // Ignore reading errors on system files
+                }
+            }
+
+            scanDirectory('.');
+            saveProjects();
+            renderFileTree();
+        }
+
+        function initApp() {
+            renderProjectDropdown();
+            renderFileTree();
+            const firstFile = Object.keys(projects[currentProject])[0];
+            if (firstFile) openFile(firstFile);
+            initPyodideEngine();
+        }
+
+        function saveProjects() {
+            localStorage.setItem('py_ide_projects', JSON.stringify(projects));
+        }
+
+        function renderProjectDropdown() {
+            const select = document.getElementById('project-select');
+            select.innerHTML = '';
+            for (let proj in projects) {
+                const opt = document.createElement('option');
+                opt.value = proj;
+                opt.innerText = proj;
+                if (proj === currentProject) opt.selected = true;
+                select.appendChild(opt);
+            }
+        }
+
+        function createNewProject() {
+            const name = prompt("Enter new project name:");
+            if (!name || projects[name]) return alert("Invalid or existing project name.");
+            projects[name] = {
+                "main.py": "# New Project\nprint('Hello World')"
+            };
+            currentProject = name;
+            saveProjects();
+            openTabs = [];
+            renderProjectDropdown();
+            renderFileTree();
+            openFile("main.py");
+            syncPyodideFS();
+        }
+
+        function switchProject(name) {
+            currentProject = name;
+            openTabs = [];
+            renderFileTree();
+            const firstFile = Object.keys(projects[currentProject])[0];
+            if (firstFile) openFile(firstFile);
+            else editor.setValue('');
+            syncPyodideFS();
+        }
+
+        function renderFileTree() {
+            const tree = document.getElementById('file-tree');
+            tree.innerHTML = '';
+            const files = projects[currentProject];
+
+            for (let path in files) {
+                const item = document.createElement('div');
+                item.className = `tree-item ${path === activeFilePath ? 'active' : ''}`;
+                
+                const isFolder = path.endsWith('/');
+                if (isFolder) item.classList.add('folder-item');
+
+                const iconSvg = getFileIconSVG(path);
+
+                item.innerHTML = `
+                    <div class="tree-item-name">
+                        ${iconSvg}
+                        <span>${path}</span>
+                    </div>
+                    <span class="delete-btn" onclick="deleteFile(event, '${path}')">×</span>
+                `;
+                if (!isFolder) {
+                    item.onclick = () => openFile(path);
+                }
+                tree.appendChild(item);
+            }
+        }
+
+        function promptCreateFile() {
+            const path = prompt("Enter file name (e.g. script.py, code.asm):");
+            if (!path) return;
+            if (projects[currentProject][path] !== undefined) return alert("File already exists.");
+            projects[currentProject][path] = "";
+            saveProjects();
+            renderFileTree();
+            openFile(path);
+            syncPyodideFS();
+        }
+
+        function promptCreateFolder() {
+            const folderName = prompt("Enter folder path (e.g. utils or src/data):");
+            if (!folderName) return;
+            const formatted = folderName.endsWith('/') ? folderName : folderName + '/';
+            if (projects[currentProject][formatted] !== undefined) return;
+            projects[currentProject][formatted] = null;
+            saveProjects();
+            renderFileTree();
+            syncPyodideFS();
+        }
+
+        function deleteFile(event, path) {
+            event.stopPropagation();
+            if (!confirm(`Delete ${path}?`)) return;
+            delete projects[currentProject][path];
+            saveProjects();
+            openTabs = openTabs.filter(t => t !== path);
+            if (activeFilePath === path) {
+                activeFilePath = openTabs[0] || null;
+                if (activeFilePath) openFile(activeFilePath);
+                else editor.setValue('');
+            }
+            renderFileTree();
+            renderTabs();
+        }
+
+        function openFile(path) {
+            if (projects[currentProject][path] === null) return;
+            activeFilePath = path;
+            if (!openTabs.includes(path)) openTabs.push(path);
+            
+            const ext = path.split('.').pop().toLowerCase();
+            let lang = 'plaintext';
+            if (ext === 'py') lang = 'python';
+            else if (ext === 'js') lang = 'javascript';
+            else if (ext === 'json') lang = 'json';
+            else if (ext === 'html') lang = 'html';
+            else if (ext === 'css') lang = 'css';
+
+            monaco.editor.setModelLanguage(editor.getModel(), lang);
+            editor.setValue(projects[currentProject][path] || "");
+
+            renderTabs();
+            renderFileTree();
+        }
+
+        function renderTabs() {
+            const tabsContainer = document.getElementById('tabs');
+            tabsContainer.innerHTML = '';
+            openTabs.forEach(path => {
+                const tab = document.createElement('div');
+                tab.className = `tab ${path === activeFilePath ? 'active' : ''}`;
+                const iconSvg = getFileIconSVG(path);
+                tab.innerHTML = `
+                    ${iconSvg}
+                    <span>${path}</span>
+                    <span class="close-tab" onclick="closeTab(event, '${path}')">×</span>
+                `;
+                tab.onclick = () => openFile(path);
+                tabsContainer.appendChild(tab);
+            });
+        }
+
+        function closeTab(event, path) {
+            event.stopPropagation();
+            openTabs = openTabs.filter(t => t !== path);
+            if (activeFilePath === path) {
+                activeFilePath = openTabs[openTabs.length - 1] || null;
+                if (activeFilePath) openFile(activeFilePath);
+                else editor.setValue('');
+            }
+            renderTabs();
+            renderFileTree();
+        }
+
+        function focusTerminalInput() {
+            const input = document.getElementById('terminal-input');
+            if (input) input.focus();
+        }
+
+        function printTerminalOutput(text) {
+            const out = document.getElementById('terminal-output');
+            out.innerText += text;
+            out.scrollTop = out.scrollHeight;
+        }
+
+        function clearTerminal() {
+            document.getElementById('terminal-output').innerText = "";
+        }
+
+        async function handleTerminalKey(e) {
+            e.stopPropagation();
+            if (e.key === 'Enter') {
+                const inputEl = document.getElementById('terminal-input');
+                const cmd = inputEl.value.trim();
+                inputEl.value = '';
+                if (!cmd) return;
+
+                printTerminalOutput(`$ ${cmd}\n`);
+                await executeCommand(cmd);
+            }
+        }
+
+        async function executeCommand(cmdStr) {
+            const args = cmdStr.split(' ').filter(a => a.length > 0);
+            const mainCmd = args[0];
+
+            if (mainCmd === 'clear') {
+                clearTerminal();
+                return;
+            }
+
+            if (mainCmd === 'ls') {
+                const files = Object.keys(projects[currentProject]).join('  ');
+                printTerminalOutput(files + '\n');
+                return;
+            }
+
+            if (mainCmd === 'cat') {
+                const file = args[1];
+                if (file && projects[currentProject][file] !== undefined) {
+                    printTerminalOutput(projects[currentProject][file] + '\n');
+                } else {
+                    printTerminalOutput(`cat: ${file}: No such file\n`);
+                }
+                return;
+            }
+
+            if (mainCmd === 'pip' && args[1] === 'install') {
+                const pkg = args[2];
+                if (!pkg) return printTerminalOutput("Usage: pip install <package_name>\n");
+                if (!pyodide) return printTerminalOutput("Error: Python engine is still loading...\n");
+
+                printTerminalOutput(`Installing '${pkg}' via micropip...\n`);
+                try {
+                    const micropip = pyodide.pyimport("micropip");
+                    await micropip.install(pkg);
+                    printTerminalOutput(`Successfully installed ${pkg}\n`);
+                } catch (err) {
+                    printTerminalOutput(`Pip Installation Error: ${err.message}\n`);
+                }
+                return;
+            }
+
+            if (mainCmd === 'python' || mainCmd === 'python3') {
+                const scriptName = args[1];
+                if (!scriptName) return printTerminalOutput("Usage: python <filename.py> [arguments...]\n");
+                if (!pyodide) return printTerminalOutput("Error: Python engine is still loading...\n");
+
+                syncPyodideFS();
+
+                const scriptArgs = args.slice(1);
+                const pyArgv = JSON.stringify(scriptArgs);
+
+                const executionWrapper = `
+import sys
+import io
+
+class WebTerminalOutput(io.TextIOBase):
+    def write(self, s):
+        from js import printTerminalOutput
+        printTerminalOutput(s)
+        return len(s)
+
+sys.stdout = WebTerminalOutput()
+sys.stderr = WebTerminalOutput()
+sys.argv = ${pyArgv}
+
+try:
+    with open("${scriptName}", "r") as f:
+        code = f.read()
+    exec(compile(code, "${scriptName}", "exec"), {'__name__': '__main__'})
+except Exception as e:
+    import traceback
+    sys.stderr.write(traceback.format_exc())
+`;
+
+                try {
+                    await pyodide.runPythonAsync(executionWrapper);
+                } catch (err) {
+                    printTerminalOutput(`\nRuntime Error: ${err.message}\n`);
+                } finally {
+                    // Pull generated files back into the editor sidebar automatically
+                    syncFromPyodideFS();
+                }
+                return;
+            }
+
+            printTerminalOutput(`Command not recognized: '${mainCmd}'. Supported: python, pip install, ls, cat, clear\n`);
+        }
+
+        function exportProjectZip() {
+            const zip = new JSZip();
+            const files = projects[currentProject];
+
+            for (let path in files) {
+                if (files[path] !== null) {
+                    zip.file(path, files[path]);
+                }
+            }
+
+            zip.generateAsync({ type: "blob" }).then(function(content) {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(content);
+                a.download = `${currentProject}.zip`;
+                a.click();
+            });
+        }
+    </script>
+</body>
+</html>

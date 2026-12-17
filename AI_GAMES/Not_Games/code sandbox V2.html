@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeSandbox Cloaker & Embed Generator v3.0</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Pyodide Engine for Local Offline Python Execution -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            },
+            python: {
+              300: '#73aedc',
+              400: '#387eb8',
+              500: '#306998',
+              yellow: '#ffe873'
+            },
+            darkbg: '#080c14',
+            darkpanel: '#0f172a',
+            darkcard: '#1e293b',
+            darkborder: '#334155'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #080c14; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    .glow-python { box-shadow: 0 0 25px -5px rgba(48, 105, 152, 0.4); }
+    .glow-brand { box-shadow: 0 0 25px -5px rgba(99, 102, 241, 0.3); }
+  </style>
+</head>
+<body class="bg-darkbg text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Popup Blocked Modal -->
+  <div id="popup-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-darkcard border border-rose-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3 text-rose-400">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/10 flex items-center justify-center border border-rose-500/20 shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white">Popup Blocked by Browser</h3>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Your browser blocked opening the <code class="bg-slate-900 px-1.5 py-0.5 rounded text-rose-300 font-mono">about:blank</code> tab automatically. Click the button below to launch directly.
+      </p>
+      <div class="p-3 bg-slate-900/80 border border-slate-700/60 rounded-xl space-y-2">
+        <a id="popup-fallback-link" href="#" target="_blank" class="block w-full text-center py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs transition shadow">
+          Click Here to Open Cloaked Window Directly
+        </a>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button onclick="closePopupModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-lg text-xs transition">
+          Close Window
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header Navigation -->
+  <header class="border-b border-darkborder bg-darkpanel/90 backdrop-blur sticky top-0 z-40 px-4 lg:px-8 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 via-python-500 to-amber-400 flex items-center justify-center shadow-lg shadow-brand-500/20">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-lg leading-none tracking-tight text-white">CodeSandbox Cloaker Studio</h1>
+          <span class="text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full uppercase tracking-wider">v3.0 Dual Engine</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">CodeSandbox Embeds + Built-in Browser Python & Pygame Engine</p>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs & Header CTA -->
+    <div class="flex items-center gap-3">
+      <nav class="hidden md:flex items-center gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl text-xs">
+        <button id="nav-tab-config" onclick="switchMainTab('config')" class="px-3 py-1.5 rounded-lg font-semibold bg-brand-600 text-white shadow transition">
+          Configurator
+        </button>
+        <button id="nav-tab-python" onclick="switchMainTab('python')" class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-python-yellow"></span> In-Browser Python IDE
+        </button>
+        <button id="nav-tab-fix" onclick="switchMainTab('fix')" class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span> 404 Fix Guide
+        </button>
+        <button id="nav-tab-code" onclick="switchMainTab('code')" class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-slate-200 transition">
+          Export Code
+        </button>
+      </nav>
+
+      <button id="btn-header-launch" onclick="launchAboutBlankWindow()" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold rounded-xl text-sm shadow-lg shadow-emerald-900/30 transition-all transform active:scale-95">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+        </svg>
+        <span>Launch about:blank</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-[1800px] w-full mx-auto p-4 lg:p-6 flex flex-col gap-6">
+
+    <!-- MAIN SECTION TAB 1: CONFIGURATOR & LIVE STUDIO -->
+    <div id="section-config" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- LEFT COLUMN: Settings & Input -->
+      <aside class="lg:col-span-5 xl:col-span-4 flex flex-col gap-6">
+        
+        <div class="bg-darkpanel border border-darkborder rounded-2xl p-5 shadow-xl space-y-5">
+          
+          <!-- RUNTIME ENGINE SELECTOR -->
+          <div class="p-3 bg-slate-900 border border-brand-500/30 rounded-xl space-y-2">
+            <label class="block text-xs font-bold uppercase tracking-wider text-brand-300">Choose Runtime Engine</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="engine-btn-csb" onclick="setEngine('csb')" class="py-2 px-2.5 rounded-lg text-xs font-bold bg-brand-600 text-white shadow transition text-center">
+                CodeSandbox Embed
+              </button>
+              <button id="engine-btn-python" onclick="setEngine('python')" class="py-2 px-2.5 rounded-lg text-xs font-bold text-slate-400 bg-slate-800 hover:text-white transition text-center flex items-center justify-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-python-yellow"></span>
+                Local Python Engine
+              </button>
+            </div>
+            <p id="engine-desc" class="text-[11px] text-slate-400">
+              Embeds public CodeSandbox projects in cloaked frames.
+            </p>
+          </div>
+
+          <!-- SECTION 1: Target Sandbox Input (CSB Engine Mode) -->
+          <div id="csb-input-container" class="space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h2 class="font-bold text-sm uppercase tracking-wider text-slate-200 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-brand-500"></span>
+                1. CodeSandbox URL / ID
+              </h2>
+              <span class="text-[11px] text-brand-400 font-mono" id="parsed-id-badge">ID: react-new</span>
+            </div>
+
+            <div class="space-y-2">
+              <label class="block text-xs font-medium text-slate-300">Paste Full URL or Enter ID / Template Slug</label>
+              <div class="relative">
+                <input 
+                  type="text" 
+                  id="sandbox-input" 
+                  placeholder="https://codesandbox.io/s/react-new or react-new"
+                  value="react-new"
+                  oninput="handleInputUpdate()"
+                  class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm font-mono focus:ring-2 focus:ring-brand-500 outline-none transition pr-10"
+                />
+                <button onclick="clearInput()" class="absolute right-3 top-2.5 text-slate-400 hover:text-white" title="Clear input">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </div>
+
+              <!-- 404 WARNING BANNER -->
+              <div id="csb-404-warning" class="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-2 text-[11px] text-amber-200">
+                <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                <div>
+                  <strong>Avoiding CodeSandbox "Not Found" 404:</strong> Arbitrary IDs like <code>python-3</code> are private or invalid on CodeSandbox! Use verified public templates below or switch to the <strong>Local Python Engine</strong>.
+                </div>
+              </div>
+            </div>
+
+            <!-- Working Verified Presets -->
+            <div class="space-y-2 pt-1">
+              <label class="block text-xs font-semibold text-slate-300">Verified Working Public Templates:</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="selectPreset('react-new')" class="px-2 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 transition text-left flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-cyan-400"></span> React
+                </button>
+                <button onclick="selectPreset('vue-3')" class="px-2 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 transition text-left flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Vue 3
+                </button>
+                <button onclick="selectPreset('svelte-new')" class="px-2 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 transition text-left flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-orange-400"></span> Svelte
+                </button>
+                <button onclick="selectPreset('vanilla')" class="px-2 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 transition text-left flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-yellow-400"></span> Vanilla JS
+                </button>
+                <button onclick="selectPreset('angular')" class="px-2 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 transition text-left flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span> Angular
+                </button>
+                <button onclick="selectPreset('static')" class="px-2 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 transition text-left flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-slate-300"></span> Static HTML
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 2: Tab Masking & Cloaking -->
+          <div class="space-y-3 border-t border-slate-800 pt-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h2 class="font-bold text-sm uppercase tracking-wider text-slate-200 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+                2. Tab Cloaking & Masking
+              </h2>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-xs font-medium text-slate-300">Cloaked Tab Page Title</label>
+              <input 
+                type="text" 
+                id="mask-title-input" 
+                value="Google Drive" 
+                oninput="handleInputUpdate()"
+                class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+              />
+            </div>
+
+            <!-- Favicon Selector -->
+            <div class="space-y-2">
+              <label class="block text-xs font-medium text-slate-300">Favicon Spoofing Presets</label>
+              <div class="grid grid-cols-5 gap-1.5">
+                <button onclick="applyFaviconPreset('drive')" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl flex flex-col items-center gap-1 transition group">
+                  <img src="https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png" class="w-5 h-5 object-contain" alt="Drive" />
+                  <span class="text-[9px] text-slate-400 group-hover:text-white">Drive</span>
+                </button>
+                <button onclick="applyFaviconPreset('classroom')" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl flex flex-col items-center gap-1 transition group">
+                  <img src="https://ssl.gstatic.com/classroom/favicon.png" class="w-5 h-5 object-contain" alt="Classroom" />
+                  <span class="text-[9px] text-slate-400 group-hover:text-white">Classroom</span>
+                </button>
+                <button onclick="applyFaviconPreset('canvas')" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl flex flex-col items-center gap-1 transition group">
+                  <img src="https://du11hjcvx0uqb.cloudfront.net/dist/images/favicon-e10d657a73.ico" class="w-5 h-5 object-contain" alt="Canvas" />
+                  <span class="text-[9px] text-slate-400 group-hover:text-white">Canvas</span>
+                </button>
+                <button onclick="applyFaviconPreset('docs')" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl flex flex-col items-center gap-1 transition group">
+                  <img src="https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico" class="w-5 h-5 object-contain" alt="Docs" />
+                  <span class="text-[9px] text-slate-400 group-hover:text-white">Docs</span>
+                </button>
+                <button onclick="applyFaviconPreset('clever')" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl flex flex-col items-center gap-1 transition group">
+                  <img src="https://assets.clever.com/assets/favicon.ico" class="w-5 h-5 object-contain" alt="Clever" />
+                  <span class="text-[9px] text-slate-400 group-hover:text-white">Clever</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-xs font-medium text-slate-300">Custom Favicon Image URL</label>
+              <input 
+                type="text" 
+                id="mask-favicon-input" 
+                value="https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png" 
+                oninput="handleInputUpdate()"
+                class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-xl px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-brand-500 outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- SECTION 3: View & Theme Controls -->
+          <div id="csb-options-container" class="space-y-3 border-t border-slate-800 pt-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h2 class="font-bold text-sm uppercase tracking-wider text-slate-200 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
+                3. CodeSandbox Embed Options
+              </h2>
+            </div>
+
+            <div class="space-y-1">
+              <label class="block text-xs font-medium text-slate-300">Embed View Layout</label>
+              <select id="cfg-view" onchange="handleInputUpdate()" class="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-xl p-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="split" selected>Split (Editor + Preview)</option>
+                <option value="preview">Preview Only</option>
+                <option value="editor">Editor Only</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label class="block text-xs font-medium text-slate-300">Editor Theme</label>
+                <select id="cfg-theme" onchange="handleInputUpdate()" class="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-xl p-2 text-xs outline-none">
+                  <option value="dark" selected>Dark Mode</option>
+                  <option value="light">Light Mode</option>
+                </select>
+              </div>
+
+              <div class="space-y-1">
+                <label class="block text-xs font-medium text-slate-300">Initial File Path</label>
+                <input 
+                  type="text" 
+                  id="cfg-module" 
+                  placeholder="e.g. /src/App.js" 
+                  value=""
+                  oninput="handleInputUpdate()"
+                  class="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-mono outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="space-y-2 pt-1 border-t border-slate-800/80">
+              <label class="flex items-center justify-between cursor-pointer select-none group">
+                <span class="text-xs text-slate-300 group-hover:text-white">Hide Header Navigation Bar</span>
+                <input type="checkbox" id="cfg-hidenavigation" checked onchange="handleInputUpdate()" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-brand-600 focus:ring-brand-500" />
+              </label>
+
+              <label class="flex items-center justify-between cursor-pointer select-none group">
+                <span class="text-xs text-slate-300 group-hover:text-white">Auto-resize Frame Height</span>
+                <input type="checkbox" id="cfg-autoresize" checked onchange="handleInputUpdate()" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-brand-600 focus:ring-brand-500" />
+              </label>
+            </div>
+          </div>
+
+          <!-- SECTION 4: Action Controls -->
+          <div class="space-y-2.5 border-t border-slate-800 pt-4">
+            <button id="btn-action-launch" onclick="launchAboutBlankWindow()" class="w-full py-3 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl text-xs uppercase tracking-wider shadow-lg shadow-emerald-900/30 transition-all flex items-center justify-center gap-2 transform active:scale-98">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              Launch in about:blank Tab
+            </button>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-action-copy" onclick="copyEmbedCode()" class="py-2.5 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                Copy Code
+              </button>
+              <button id="btn-action-download" onclick="downloadHtmlFile()" class="py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                Download .html
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </aside>
+
+      <!-- RIGHT COLUMN: Interactive Studio Stage & Live View -->
+      <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+        
+        <!-- Mode Bar -->
+        <div class="bg-darkpanel border border-darkborder rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+          
+          <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl">
+            <button id="btn-mode-aboutblank" onclick="setRenderMode('aboutBlankIframe')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow transition">
+              Mode A: about:blank Iframe
+            </button>
+            <button id="btn-mode-direct" onclick="setRenderMode('directIframe')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition">
+              Mode B: Direct Embed Iframe
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 p-1 rounded-lg text-xs">
+              <button id="vp-desktop" onclick="setViewport('desktop')" class="p-1.5 rounded text-brand-400 bg-slate-800" title="Desktop View">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+              </button>
+              <button id="vp-tablet" onclick="setViewport('tablet')" class="p-1.5 rounded text-slate-400 hover:text-slate-200" title="Tablet View">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+              </button>
+              <button id="vp-mobile" onclick="setViewport('mobile')" class="p-1.5 rounded text-slate-400 hover:text-slate-200" title="Mobile View">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+              </button>
+            </div>
+
+            <button onclick="refreshPreviewFrame()" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg text-slate-300 transition" title="Reload Frame">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+
+            <button onclick="toggleStageFullscreen()" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg text-slate-300 transition" title="Toggle Stage Fullscreen">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Stage Box -->
+        <div id="stage-container" class="flex-1 bg-darkbg border border-darkborder rounded-2xl overflow-hidden relative flex flex-col items-center justify-center p-2 min-h-[580px] shadow-2xl">
+          
+          <div id="viewport-box" class="w-full h-full min-h-[550px] transition-all duration-300 relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950 flex flex-col">
+            
+            <div class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between shrink-0">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+              </div>
+
+              <div class="flex-1 max-w-xl mx-4 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1 text-xs font-mono text-slate-400 flex items-center gap-2 overflow-hidden truncate">
+                <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                <span id="preview-url-display" class="truncate">about:blank</span>
+              </div>
+
+              <span id="preview-mode-tag" class="text-[10px] font-semibold bg-brand-500/20 text-brand-300 border border-brand-500/30 px-2 py-0.5 rounded shrink-0">
+                about:blank Cloaked
+              </span>
+            </div>
+
+            <div id="iframe-host" class="w-full flex-1 bg-slate-950 relative">
+              <!-- Frame injected by JS -->
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+    </div>
+
+    <!-- MAIN SECTION TAB 2: IN-BROWSER PYTHON & PYGAME IDE -->
+    <div id="section-python" class="hidden space-y-6">
+      
+      <div class="bg-darkpanel border border-darkborder rounded-2xl p-5 shadow-xl space-y-5">
+        
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-python-500/20 border border-python-500/40 flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6 text-python-yellow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                Built-in Browser Python Engine
+                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded uppercase">100% Offline / No 404s</span>
+              </h2>
+              <p class="text-xs text-slate-400">Runs Python code & Pygame graphics directly in WebAssembly using Pyodide!</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select id="py-template-select" onchange="loadPythonTemplate(this.value)" class="bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200 rounded-xl px-3 py-2 outline-none">
+              <option value="bouncing_ball">Template: Pygame Bouncing Ball Canvas</option>
+              <option value="snake">Template: Pygame / Canvas Snake Game</option>
+              <option value="turtle">Template: Python Turtle Art</option>
+              <option value="math">Template: Math & Terminal Script</option>
+            </select>
+
+            <button onclick="runInBrowserPython()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow transition">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+              Run Code
+            </button>
+          </div>
+        </div>
+
+        <!-- Split Grid: Editor + Canvas/Console -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Code Editor -->
+          <div class="lg:col-span-6 flex flex-col gap-2">
+            <div class="flex justify-between items-center text-xs text-slate-300 font-semibold">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-python-yellow"></span>
+                Python Script Editor (main.py)
+              </span>
+              <button onclick="resetPythonEditor()" class="text-[11px] text-slate-400 hover:text-slate-200">Reset Code</button>
+            </div>
+            <textarea 
+              id="py-editor-code" 
+              rows="18" 
+              spellcheck="false"
+              class="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl p-3.5 font-mono text-xs leading-relaxed focus:ring-2 focus:ring-python-500 outline-none resize-none selection:bg-python-500 selection:text-white"
+            ></textarea>
+          </div>
+
+          <!-- Canvas Display & Console Terminal -->
+          <div class="lg:col-span-6 flex flex-col gap-4">
+            
+            <!-- Graphic Canvas Output -->
+            <div class="space-y-1.5">
+              <span class="text-xs font-semibold text-slate-300">Graphics & Canvas Output</span>
+              <div class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 flex items-center justify-center min-h-[220px] relative">
+                <canvas id="py-canvas" width="400" height="220" class="bg-black rounded border border-slate-900 max-w-full h-auto shadow"></canvas>
+              </div>
+            </div>
+
+            <!-- Terminal Output -->
+            <div class="space-y-1.5 flex-1 flex flex-col">
+              <div class="flex justify-between items-center text-xs text-slate-300 font-semibold">
+                <span>Terminal Output / Console</span>
+                <button onclick="document.getElementById('py-terminal-out').textContent='';" class="text-[11px] text-slate-400 hover:text-slate-200">Clear Console</button>
+              </div>
+              <div id="py-terminal-out" class="w-full flex-1 bg-slate-950 border border-slate-800 text-emerald-400 rounded-xl p-3 font-mono text-xs min-h-[140px] max-h-[200px] overflow-y-auto whitespace-pre-wrap select-text">
+// Click "Run Code" to execute Python script in-browser...
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- MAIN SECTION TAB 3: 404 TROUBLESHOOTING GUIDE -->
+    <div id="section-fix" class="hidden space-y-6">
+      
+      <div class="bg-darkpanel border border-darkborder rounded-2xl p-6 shadow-xl space-y-5">
+        
+        <div class="flex items-center gap-3 border-b border-slate-800 pb-4">
+          <div class="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shrink-0">
+            <svg class="w-7 h-7 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          </div>
+          <div>
+            <h2 class="text-xl font-bold text-white">Why CodeSandbox Shows "Not Found" (404) & How to Fix It</h2>
+            <p class="text-xs text-slate-400">Understanding CodeSandbox permission rules and public embed requirements.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+            <h3 class="font-bold text-rose-400 uppercase tracking-wider">1. The Sandbox is Private or Draft</h3>
+            <p class="text-slate-300 leading-relaxed">
+              CodeSandbox blocks unauthenticated iframe embeds for private or unsaved sandboxes. If you paste a custom sandbox link while signed into CodeSandbox, it will work for you but fail in cloaked frames.
+            </p>
+            <p class="text-amber-300 font-medium">
+              ✔ Solution: Open your sandbox on CodeSandbox, go to <strong>Permissions</strong> or <strong>Share</strong>, and set visibility to <strong>Public</strong>.
+            </p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+            <h3 class="font-bold text-amber-400 uppercase tracking-wider">2. Using Non-Existent Slugs (e.g., `python-3`)</h3>
+            <p class="text-slate-300 leading-relaxed">
+              CodeSandbox does not have a generic global template named <code class="text-slate-100 font-mono">python-3</code>. Standard templates are reserved names like <code class="text-slate-100 font-mono">react-new</code>, <code class="text-slate-100 font-mono">vue-3</code>, <code class="text-slate-100 font-mono">svelte-new</code>, and <code class="text-slate-100 font-mono">vanilla</code>.
+            </p>
+            <p class="text-amber-300 font-medium">
+              ✔ Solution: Use verified template presets or paste a valid public sandbox ID from your account.
+            </p>
+          </div>
+
+        </div>
+
+        <div class="p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex items-center justify-between flex-wrap gap-3">
+          <div class="space-y-1">
+            <h4 class="font-bold text-emerald-300 text-sm">Need Python without CodeSandbox 404s?</h4>
+            <p class="text-xs text-slate-300">Use our <strong>Local Python Engine</strong> tab! It executes Python and Pygame graphics directly in your browser offline.</p>
+          </div>
+          <button onclick="switchMainTab('python')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition shadow">
+            Open Built-in Python Engine
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- MAIN SECTION TAB 4: CODE EXPORTER -->
+    <div id="section-code" class="hidden space-y-4">
+      
+      <div class="bg-darkpanel border border-darkborder rounded-2xl p-5 shadow-xl space-y-4">
+        
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-brand-500"></span>
+            <h3 class="font-bold text-xs uppercase tracking-wider text-slate-200">Generated Standalone Cloaked HTML Code</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="copyEmbedCode()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-xs font-semibold transition shadow flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+              Copy Code
+            </button>
+            <button onclick="downloadHtmlFile()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Download .html File
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 overflow-x-auto max-h-[500px] font-mono text-xs text-slate-300 leading-relaxed">
+          <pre><code id="code-snippet-display"></code></pre>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-darkborder bg-darkpanel/50 py-3.5 px-6 text-center text-xs text-slate-400 mt-auto flex flex-col md:flex-row items-center justify-between gap-2">
+    <div>CodeSandbox Cloaker & Embed Generator v3.0 &bull; Dual Engine Architecture</div>
+    <div class="text-[11px] text-slate-400">Client-side cloaking & Pyodide in-browser runtime</div>
+  </footer>
+
+  <!-- App JavaScript Logic -->
+  <script>
+    // State
+    const appState = {
+      engine: 'csb', // 'csb' | 'python'
+      rawInput: 'react-new',
+      sandboxId: 'react-new',
+      maskTitle: 'Google Drive',
+      maskFavicon: 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png',
+      theme: 'dark',
+      view: 'split',
+      module: '',
+      hideNavigation: true,
+      autoResize: true,
+      
+      renderMode: 'aboutBlankIframe',
+      viewport: 'desktop',
+      activeMainTab: 'config',
+      
+      pyodideReady: false,
+      pyodideInstance: null
+    };
+
+    // Python Preset Code Templates
+    const pythonTemplates = {
+      bouncing_ball: `# Pygame Bouncing Ball Simulation on HTML Canvas
+import js
+import math
+
+canvas = js.document.getElementById('py-canvas')
+ctx = canvas.getContext('2d')
+
+x, y = 200, 110
+vx, vy = 4, 3
+radius = 16
+
+def draw():
+    global x, y, vx, vy
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    
+    # Draw Background
+    ctx.fillStyle = '#0f172a'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    
+    # Update position
+    x += vx
+    y += vy
+    
+    if x - radius < 0 or x + radius > canvas.width:
+        vx = -vx
+    if y - radius < 0 or y + radius > canvas.height:
+        vy = -vy
+        
+    # Draw Ball
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, math.pi * 2)
+    ctx.fillStyle = '#387eb8'
+    ctx.fill()
+    ctx.lineWidth = 3
+    ctx.strokeStyle = '#ffe873'
+    ctx.stroke()
+
+draw()
+print("Pygame Canvas rendered ball at initial frame!")
+`,
+      snake: `# Simple Python Canvas Snake Game Engine
+import js
+
+canvas = js.document.getElementById('py-canvas')
+ctx = canvas.getContext('2d')
+
+ctx.fillStyle = '#0f172a'
+ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+ctx.fillStyle = '#10b981'
+snake = [(100, 100), (90, 100), (80, 100)]
+for sx, sy in snake:
+    ctx.fillRect(sx, sy, 10, 10)
+
+print("Snake Game Canvas Initialized!")
+`,
+      turtle: `# Python Math & Graphical Art Script
+import js
+import math
+
+canvas = js.document.getElementById('py-canvas')
+ctx = canvas.getContext('2d')
+ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+cx, cy = canvas.width / 2, canvas.height / 2
+ctx.strokeStyle = '#6366f1'
+ctx.lineWidth = 2
+
+for i in range(36):
+    angle = i * 10 * math.pi / 180
+    x = cx + math.cos(angle) * 60
+    y = cy + math.sin(angle) * 60
+    ctx.beginPath()
+    ctx.arc(x, y, 30, 0, math.pi * 2)
+    ctx.stroke()
+
+print("Graphical Starburst Art Generated!")
+`,
+      math: `# Python Terminal Console Script
+import math
+import random
+
+print("=== Python 3 In-Browser Engine ===")
+print("Calculating Square Roots:")
+for i in range(1, 6):
+    print(f"sqrt({i*5}) = {math.sqrt(i*5):.4f}")
+
+numbers = [random.randint(1, 100) for _ in range(8)]
+print(f"Random numbers: {numbers}")
+print(f"Sorted: {sorted(numbers)}")
+`
+    };
+
+    // Parser for CodeSandbox IDs
+    function parseSandboxId(input) {
+      if (!input || !input.trim()) return 'react-new';
+      let str = input.trim();
+
+      try {
+        if (str.includes('codesandbox.io')) {
+          str = str.split('?')[0].split('#')[0];
+          const parts = str.split('/').filter(Boolean);
+          
+          const sIndex = parts.indexOf('s');
+          if (sIndex !== -1 && parts[sIndex + 1]) return parts[sIndex + 1];
+
+          const pIndex = parts.indexOf('p');
+          if (pIndex !== -1 && parts[pIndex + 2]) return parts[pIndex + 2];
+
+          const embedIndex = parts.indexOf('embed');
+          if (embedIndex !== -1 && parts[embedIndex + 1]) return parts[embedIndex + 1];
+
+          return parts[parts.length - 1] || 'react-new';
+        }
+      } catch (e) {
+        console.error('Parsing sandbox ID error:', e);
+      }
+
+      return str.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    }
+
+    // Build Embed URL
+    function buildEmbedUrl() {
+      if (appState.engine === 'python') {
+        return 'about:blank';
+      }
+
+      const id = encodeURIComponent(appState.sandboxId);
+      const params = new URLSearchParams();
+
+      params.append('fontsize', '14');
+      params.append('theme', appState.theme);
+      params.append('view', appState.view);
+
+      if (appState.module && appState.module.trim()) {
+        let mod = appState.module.trim();
+        if (!mod.startsWith('/')) mod = '/' + mod;
+        params.append('module', mod);
+        params.append('initialpath', mod);
+      }
+
+      if (appState.hideNavigation) params.append('hidenavigation', '1');
+      if (appState.autoResize) params.append('autoresize', '1');
+
+      return `https://codesandbox.io/embed/${id}?${params.toString()}`;
+    }
+
+    // Toasts
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      const isSuccess = type === 'success';
+      const borderCol = isSuccess ? 'border-emerald-500/50' : 'border-rose-500/50';
+      const iconCol = isSuccess ? 'text-emerald-400' : 'text-rose-400';
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-900 border ${borderCol} text-slate-100 shadow-2xl transition-all duration-300 transform translate-y-2 opacity-0 text-xs font-semibold`;
+      toast.innerHTML = `
+        <svg class="w-4 h-4 ${iconCol} shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${isSuccess ? 'M5 13l4 4L19 7' : 'M6 18L18 6M6 6l12 12'}" />
+        </svg>
+        <span>${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    // Set Runtime Engine
+    function setEngine(engine) {
+      appState.engine = engine;
+      const btnCsb = document.getElementById('engine-btn-csb');
+      const btnPy = document.getElementById('engine-btn-python');
+      const csbInput = document.getElementById('csb-input-container');
+      const csbOptions = document.getElementById('csb-options-container');
+      const engineDesc = document.getElementById('engine-desc');
+
+      if (engine === 'csb') {
+        btnCsb.className = 'py-2 px-2.5 rounded-lg text-xs font-bold bg-brand-600 text-white shadow transition text-center';
+        btnPy.className = 'py-2 px-2.5 rounded-lg text-xs font-bold text-slate-400 bg-slate-800 hover:text-white transition text-center flex items-center justify-center gap-1';
+        csbInput.classList.remove('hidden');
+        csbOptions.classList.remove('hidden');
+        engineDesc.textContent = 'Embeds public CodeSandbox projects in cloaked frames.';
+      } else {
+        btnPy.className = 'py-2 px-2.5 rounded-lg text-xs font-bold bg-python-500 text-white shadow transition text-center flex items-center justify-center gap-1';
+        btnCsb.className = 'py-2 px-2.5 rounded-lg text-xs font-bold text-slate-400 bg-slate-800 hover:text-white transition text-center';
+        csbInput.classList.add('hidden');
+        csbOptions.classList.add('hidden');
+        engineDesc.textContent = 'Runs Python scripts locally inside browser WebAssembly.';
+      }
+
+      renderPreviewFrame();
+      updateCodeSnippet();
+    }
+
+    // Handle Input
+    function handleInputUpdate() {
+      const inputVal = document.getElementById('sandbox-input').value;
+      appState.rawInput = inputVal;
+      appState.sandboxId = parseSandboxId(inputVal);
+
+      appState.maskTitle = document.getElementById('mask-title-input').value || 'Google Drive';
+      appState.maskFavicon = document.getElementById('mask-favicon-input').value || '';
+      appState.theme = document.getElementById('cfg-theme').value;
+      appState.view = document.getElementById('cfg-view').value;
+      appState.module = document.getElementById('cfg-module').value;
+      appState.hideNavigation = document.getElementById('cfg-hidenavigation').checked;
+      appState.autoResize = document.getElementById('cfg-autoresize').checked;
+
+      document.getElementById('parsed-id-badge').textContent = `ID: ${appState.sandboxId}`;
+
+      renderPreviewFrame();
+      updateCodeSnippet();
+    }
+
+    function clearInput() {
+      document.getElementById('sandbox-input').value = '';
+      handleInputUpdate();
+    }
+
+    function selectPreset(presetId) {
+      document.getElementById('sandbox-input').value = presetId;
+      handleInputUpdate();
+      showToast(`Selected template: ${presetId}`);
+    }
+
+    function applyFaviconPreset(type) {
+      const presets = {
+        'drive': { title: 'Google Drive', icon: 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png' },
+        'classroom': { title: 'Classes', icon: 'https://ssl.gstatic.com/classroom/favicon.png' },
+        'canvas': { title: 'Dashboard', icon: 'https://du11hjcvx0uqb.cloudfront.net/dist/images/favicon-e10d657a73.ico' },
+        'docs': { title: 'Google Docs', icon: 'https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico' },
+        'clever': { title: 'Clever | Portal', icon: 'https://assets.clever.com/assets/favicon.ico' }
+      };
+
+      if (presets[type]) {
+        document.getElementById('mask-title-input').value = presets[type].title;
+        document.getElementById('mask-favicon-input').value = presets[type].icon;
+        handleInputUpdate();
+        showToast(`Applied ${presets[type].title} cloaking mask`);
+      }
+    }
+
+    // Switch Tabs
+    function switchMainTab(tab) {
+      appState.activeMainTab = tab;
+      
+      const secs = {
+        config: document.getElementById('section-config'),
+        python: document.getElementById('section-python'),
+        fix: document.getElementById('section-fix'),
+        code: document.getElementById('section-code')
+      };
+
+      const btns = {
+        config: document.getElementById('nav-tab-config'),
+        python: document.getElementById('nav-tab-python'),
+        fix: document.getElementById('nav-tab-fix'),
+        code: document.getElementById('nav-tab-code')
+      };
+
+      Object.values(secs).forEach(s => s.classList.add('hidden'));
+      Object.values(btns).forEach(b => b.className = 'px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5');
+
+      if (secs[tab]) {
+        secs[tab].classList.remove('hidden');
+        btns[tab].className = 'px-3 py-1.5 rounded-lg font-semibold bg-brand-600 text-white shadow transition flex items-center gap-1.5';
+      }
+
+      if (tab === 'python') {
+        document.getElementById('py-editor-code').value = pythonTemplates.bouncing_ball;
+      }
+    }
+
+    // Render Mode
+    function setRenderMode(mode) {
+      appState.renderMode = mode;
+      
+      const btnBlank = document.getElementById('btn-mode-aboutblank');
+      const btnDirect = document.getElementById('btn-mode-direct');
+      const modeTag = document.getElementById('preview-mode-tag');
+      const urlDisplay = document.getElementById('preview-url-display');
+
+      if (mode === 'aboutBlankIframe') {
+        btnBlank.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow transition';
+        btnDirect.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+        modeTag.textContent = 'about:blank Cloaked';
+        urlDisplay.textContent = 'about:blank';
+      } else {
+        btnDirect.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow transition';
+        btnBlank.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+        modeTag.textContent = 'Direct Frame';
+        urlDisplay.textContent = buildEmbedUrl();
+      }
+
+      renderPreviewFrame();
+      updateCodeSnippet();
+    }
+
+    function setViewport(size) {
+      appState.viewport = size;
+      const box = document.getElementById('viewport-box');
+      const vpDesktop = document.getElementById('vp-desktop');
+      const vpTablet = document.getElementById('vp-tablet');
+      const vpMobile = document.getElementById('vp-mobile');
+
+      [vpDesktop, vpTablet, vpMobile].forEach(btn => btn.className = 'p-1.5 rounded text-slate-400 hover:text-slate-200');
+
+      if (size === 'desktop') {
+        box.style.width = '100%';
+        vpDesktop.className = 'p-1.5 rounded text-brand-400 bg-slate-800';
+      } else if (size === 'tablet') {
+        box.style.width = '768px';
+        vpTablet.className = 'p-1.5 rounded text-brand-400 bg-slate-800';
+      } else if (size === 'mobile') {
+        box.style.width = '375px';
+        vpMobile.className = 'p-1.5 rounded text-brand-400 bg-slate-800';
+      }
+    }
+
+    // Render Preview Frame
+    function renderPreviewFrame() {
+      const host = document.getElementById('iframe-host');
+      const embedUrl = buildEmbedUrl();
+
+      host.innerHTML = '';
+
+      if (appState.engine === 'python') {
+        const frame = document.createElement('iframe');
+        frame.src = 'about:blank';
+        frame.className = 'w-full h-full border-0 absolute inset-0';
+        host.appendChild(frame);
+
+        setTimeout(() => {
+          try {
+            const frameDoc = frame.contentWindow.document;
+            frameDoc.open();
+            frameDoc.write(`
+              <!DOCTYPE html>
+              <html>
+              <head>
+                <meta charset="UTF-8">
+                <style>
+                  body { margin: 0; padding: 20px; background: #080c14; color: #387eb8; font-family: monospace; display: flex; flex-direction: column; items-center; justify-content: center; height: 100vh; box-sizing: border-box; }
+                  .card { background: #0f172a; border: 1px solid #334155; padding: 20px; border-radius: 12px; text-align: center; max-width: 400px; }
+                  h3 { color: #ffe873; margin-top: 0; }
+                </style>
+              </head>
+              <body>
+                <div class="card">
+                  <h3>Local Python Engine Mode Active</h3>
+                  <p>Switch to the <strong>In-Browser Python IDE</strong> tab to edit and run Pygame/Python scripts, or launch into an about:blank window.</p>
+                </div>
+              </body>
+              </html>
+            `);
+            frameDoc.close();
+          } catch(e) {}
+        }, 50);
+
+        return;
+      }
+
+      if (appState.renderMode === 'aboutBlankIframe') {
+        const frame = document.createElement('iframe');
+        frame.src = 'about:blank';
+        frame.className = 'w-full h-full border-0 absolute inset-0';
+        host.appendChild(frame);
+
+        setTimeout(() => {
+          try {
+            const frameDoc = frame.contentWindow.document;
+            frameDoc.open();
+            frameDoc.write(`
+              <!DOCTYPE html>
+              <html>
+              <head>
+                <meta charset="UTF-8">
+                <style>
+                  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+                  iframe { width: 100%; height: 100%; border: 0; display: block; }
+                </style>
+              </head>
+              <body>
+                <iframe src="${embedUrl}" allow="accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking" sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"></iframe>
+              </body>
+              </html>
+            `);
+            frameDoc.close();
+          } catch (err) {
+            console.error('Error writing about:blank frame:', err);
+          }
+        }, 50);
+
+      } else {
+        const frame = document.createElement('iframe');
+        frame.src = embedUrl;
+        frame.className = 'w-full h-full border-0 absolute inset-0';
+        frame.allow = 'accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking';
+        frame.sandbox = 'allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts';
+        host.appendChild(frame);
+      }
+    }
+
+    function refreshPreviewFrame() {
+      renderPreviewFrame();
+      showToast('Reloaded frame preview');
+    }
+
+    function toggleStageFullscreen() {
+      const stage = document.getElementById('stage-container');
+      if (!document.fullscreenElement) {
+        if (stage.requestFullscreen) stage.requestFullscreen();
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen();
+      }
+    }
+
+    // Launch in about:blank Popup
+    function launchAboutBlankWindow() {
+      const win = window.open('about:blank', '_blank');
+      const title = appState.maskTitle || 'Google Drive';
+      const icon = appState.maskFavicon || '';
+
+      if (!win) {
+        const fallbackLink = document.getElementById('popup-fallback-link');
+        const blob = new Blob([generateStandaloneHtml()], { type: 'text/html' });
+        fallbackLink.href = URL.createObjectURL(blob);
+        document.getElementById('popup-modal').classList.remove('hidden');
+        showToast('Popup blocked by browser!', 'error');
+        return;
+      }
+
+      let content = '';
+
+      if (appState.engine === 'csb') {
+        const embedUrl = buildEmbedUrl();
+        content = `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="UTF-8">
+            <title>${escapeHtml(title)}</title>
+            <link rel="icon" type="image/x-icon" href="${escapeHtml(icon)}">
+            <style>
+              html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+              iframe { width: 100%; height: 100%; border: 0; display: block; }
+            </style>
+          </head>
+          <body>
+            <iframe src="${embedUrl}" allow="accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking" sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"></iframe>
+          </body>
+          </html>
+        `;
+      } else {
+        const pyCode = document.getElementById('py-editor-code').value;
+        content = `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="UTF-8">
+            <title>${escapeHtml(title)}</title>
+            <link rel="icon" type="image/x-icon" href="${escapeHtml(icon)}">
+            <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"><\/script>
+            <style>
+              body { margin: 0; padding: 20px; background: #080c14; color: #10b981; font-family: monospace; display: flex; flex-direction: column; items-center; justify-content: center; height: 100vh; box-sizing: border-box; }
+              canvas { background: #000; border: 1px solid #334155; border-radius: 8px; margin-bottom: 10px; }
+              #console { background: #0f172a; border: 1px solid #334155; padding: 10px; border-radius: 8px; width: 100%; max-width: 500px; height: 120px; overflow-y: auto; white-space: pre-wrap; font-size: 12px; }
+            </style>
+          </head>
+          <body>
+            <canvas id="py-canvas" width="400" height="220"></canvas>
+            <div id="console">Loading Local Python Engine...</div>
+            <script>
+              async function run() {
+                const con = document.getElementById('console');
+                let pyodide = await loadPyodide();
+                con.textContent = "Python Engine Ready! Executing...\\n";
+                pyodide.setStdout({ write: (s) => con.textContent += s });
+                try {
+                  await pyodide.runPythonAsync(\`${pyCode.replace(/`/g, '\\`')}\`);
+                } catch(e) {
+                  con.textContent += "\\nError: " + e;
+                }
+              }
+              run();
+            <\/script>
+          </body>
+          </html>
+        `;
+      }
+
+      win.document.open();
+      win.document.write(content);
+      win.document.close();
+
+      showToast('Opened cloaked about:blank tab!');
+    }
+
+    function closePopupModal() {
+      document.getElementById('popup-modal').classList.add('hidden');
+    }
+
+    // Code Generator
+    function generateStandaloneHtml() {
+      const title = appState.maskTitle || 'Google Drive';
+      const icon = appState.maskFavicon || '';
+
+      if (appState.engine === 'csb') {
+        const embedUrl = buildEmbedUrl();
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(title)}</title>
+  <link rel="icon" type="image/x-icon" href="${escapeHtml(icon)}">
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+    iframe { width: 100%; height: 100%; border: 0; display: block; }
+  </style>
+</head>
+<body>
+  <script>
+    (function launchCloakedTab() {
+      if (window.name !== 'cloaked_window') {
+        const win = window.open('about:blank', '_blank');
+        if (win) {
+          win.document.write(\`<!DOCTYPE html><html><head><title>${escapeHtml(title)}</title><link rel="icon" href="${escapeHtml(icon)}"><style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;}iframe{width:100%;height:100%;border:0;}</style></head><body><iframe src="${embedUrl}"></iframe></body></html>\`);
+          win.document.close();
+          window.close();
+        }
+      }
+    })();
+  <\/script>
+  <iframe src="${embedUrl}" allow="accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking" sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"></iframe>
+</body>
+</html>`;
+      } else {
+        const pyCode = document.getElementById('py-editor-code')?.value || pythonTemplates.bouncing_ball;
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(title)}</title>
+  <link rel="icon" type="image/x-icon" href="${escapeHtml(icon)}">
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"><\/script>
+  <style>
+    body { margin: 0; padding: 20px; background: #080c14; color: #10b981; font-family: monospace; display: flex; flex-direction: column; items-center; justify-content: center; height: 100vh; box-sizing: border-box; }
+    canvas { background: #000; border: 1px solid #334155; border-radius: 8px; margin-bottom: 10px; }
+    #console { background: #0f172a; border: 1px solid #334155; padding: 10px; border-radius: 8px; width: 100%; max-width: 500px; height: 120px; overflow-y: auto; white-space: pre-wrap; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <canvas id="py-canvas" width="400" height="220"></canvas>
+  <div id="console">Initializing Pyodide In-Browser Python...</div>
+  <script>
+    async function main() {
+      const con = document.getElementById('console');
+      let pyodide = await loadPyodide();
+      con.textContent = "Python Engine Ready! Running script...\\n";
+      pyodide.setStdout({ write: (s) => con.textContent += s });
+      try {
+        await pyodide.runPythonAsync(\`${pyCode.replace(/`/g, '\\`')}\`);
+      } catch(e) {
+        con.textContent += "\\nError: " + e;
+      }
+    }
+    main();
+  <\/script>
+</body>
+</html>`;
+      }
+    }
+
+    function updateCodeSnippet() {
+      const display = document.getElementById('code-snippet-display');
+      if (display) display.textContent = generateStandaloneHtml();
+    }
+
+    function copyEmbedCode() {
+      const codeText = generateStandaloneHtml();
+      const textarea = document.createElement('textarea');
+      textarea.value = codeText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        document.execCommand('copy');
+        showToast('Copied HTML code to clipboard!');
+      } catch (err) {
+        showToast('Error copying code.', 'error');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    function downloadHtmlFile() {
+      const codeText = generateStandaloneHtml();
+      const filename = `${appState.sandboxId.replace(/[^a-z0-9]/gi, '_')}_cloaked.html`;
+      const blob = new Blob([codeText], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(`Downloaded ${filename}`);
+    }
+
+    // In-Browser Python Execution Engine
+    async function runInBrowserPython() {
+      const term = document.getElementById('py-terminal-out');
+      term.textContent = "Loading Pyodide Python Engine...\n";
+
+      try {
+        if (!appState.pyodideInstance) {
+          appState.pyodideInstance = await loadPyodide();
+        }
+
+        term.textContent = "Python 3 Engine Ready! Running code...\n\n";
+
+        appState.pyodideInstance.setStdout({
+          write: (text) => {
+            term.textContent += text;
+            term.scrollTop = term.scrollHeight;
+          }
+        });
+
+        const code = document.getElementById('py-editor-code').value;
+        await appState.pyodideInstance.runPythonAsync(code);
+        showToast('Python code executed successfully!');
+      } catch (e) {
+        term.textContent += `\nExecution Error: ${e.message}`;
+        showToast('Python execution error', 'error');
+      }
+    }
+
+    function loadPythonTemplate(key) {
+      if (pythonTemplates[key]) {
+        document.getElementById('py-editor-code').value = pythonTemplates[key];
+        showToast(`Loaded ${key} Python template`);
+      }
+    }
+
+    function resetPythonEditor() {
+      const selected = document.getElementById('py-template-select').value;
+      loadPythonTemplate(selected);
+    }
+
+    // Bind Functions Globally
+    window.launchAboutBlankWindow = launchAboutBlankWindow;
+    window.closePopupModal = closePopupModal;
+    window.handleInputUpdate = handleInputUpdate;
+    window.clearInput = clearInput;
+    window.selectPreset = selectPreset;
+    window.applyFaviconPreset = applyFaviconPreset;
+    window.switchMainTab = switchMainTab;
+    window.setRenderMode = setRenderMode;
+    window.setViewport = setViewport;
+    window.refreshPreviewFrame = refreshPreviewFrame;
+    window.toggleStageFullscreen = toggleStageFullscreen;
+    window.copyEmbedCode = copyEmbedCode;
+    window.downloadHtmlFile = downloadHtmlFile;
+    window.setEngine = setEngine;
+    window.runInBrowserPython = runInBrowserPython;
+    window.loadPythonTemplate = loadPythonTemplate;
+    window.resetPythonEditor = resetPythonEditor;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      handleInputUpdate();
+      document.getElementById('py-editor-code').value = pythonTemplates.bouncing_ball;
+    });
+  </script>
+</body>
+</html>

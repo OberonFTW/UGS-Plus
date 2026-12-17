@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud Player - Pro Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700;800&family=Syne+Mono&display=swap');
+
+  /* Light Theme Variables */
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f0e8;
+    --surface: #ede8de;
+    --border: #d4cfc4;
+    --accent: #ff5500;
+    --accent-hover: #e64d00;
+    --text: #1a1612;
+    --muted: #8a8278;
+    --card: #ffffff;
+    --sidebar: #e5dfd3;
+    --shadow: rgba(26,22,18,0.08);
+  }
+
+  /* Dark Theme Variables */
+  body.dark-mode {
+    color-scheme: dark;
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --border: #2a2a2a;
+    --accent: #ff6600;
+    --accent-hover: #ff8533;
+    --text: #f0f0f0;
+    --muted: #888888;
+    --card: #141414;
+    --sidebar: #121212;
+    --shadow: rgba(0,0,0,0.5);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 240px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+    transition: background 0.3s, border-color 0.3s;
+  }
+
+  .logo-area {
+    padding: 32px 24px;
+    display: flex; align-items: center; gap: 12px;
+  }
+
+  .logo-mark {
+    width: 32px; height: 32px; background: var(--accent);
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  }
+
+  .logo-mark svg { width: 14px; height: 14px; fill: white; }
+  .logo-text { font-size: 18px; font-weight: 800; }
+  .logo-text span { color: var(--accent); }
+
+  .nav-menu {
+    flex: 1; padding: 0 16px; display: flex; flex-direction: column; gap: 4px;
+  }
+
+  .nav-item {
+    padding: 12px 16px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    color: var(--muted); transition: all 0.2s; display: flex; align-items: center; gap: 12px;
+  }
+
+  .nav-item:hover { color: var(--text); background: var(--surface); }
+  .nav-item.active { background: var(--accent); color: white; }
+
+  .sidebar-footer { padding: 24px; border-top: 1px solid var(--border); }
+
+  /* MAIN CONTENT */
+  .main-content {
+    flex: 1; margin-left: 240px; margin-bottom: 90px; padding: 40px; max-width: 1000px;
+  }
+
+  .tab-pane { display: none; animation: fadeIn 0.3s ease; }
+  .tab-pane.active { display: block; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+  h2 { font-size: 28px; font-weight: 800; margin-bottom: 24px; }
+
+  /* Search Inputs & Buttons */
+  .input-row { display: flex; gap: 10px; margin-bottom: 24px; }
+  input[type="text"] {
+    flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    color: var(--text); font-family: 'Syne', sans-serif; font-size: 15px; padding: 14px 20px; outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+
+  .btn {
+    background: var(--accent); border: none; border-radius: 12px; color: white;
+    font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; padding: 0 24px;
+    cursor: pointer; transition: all 0.2s; height: 48px; display: inline-flex; align-items: center;
+  }
+  .btn:hover { background: var(--accent-hover); }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--text); background: transparent; }
+
+  /* Lists (Search Results & Queue) */
+  .list-container { display: flex; flex-direction: column; gap: 8px; }
+
+  .track-item {
+    display: flex; align-items: center; gap: 16px; padding: 12px;
+    background: var(--card); border-radius: 12px; border: 1px solid var(--border);
+    transition: all 0.2s; cursor: pointer;
+  }
+  .track-item:hover { border-color: var(--accent); box-shadow: 0 4px 12px var(--shadow); }
+  .track-item.playing { border-color: var(--accent); background: rgba(255,85,0,0.05); }
+  
+  /* Selection Mode Styles */
+  .track-item.selecting:hover { background: var(--surface); }
+  .track-item.selected { border-color: var(--accent); background: rgba(255,85,0,0.05); }
+
+  .custom-checkbox {
+    width: 22px; height: 22px; border: 2px solid var(--border); border-radius: 6px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .custom-checkbox.checked { background: var(--accent); border-color: var(--accent); }
+  .custom-checkbox.checked::after { content: '✓'; color: white; font-size: 14px; font-weight: 800; }
+
+  .track-art { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
+  .track-info { flex: 1; min-width: 0; }
+  .track-title { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track-artist { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Playlists Grid */
+  .playlists-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
+  .playlist-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 20px; text-align: center; cursor: pointer; transition: all 0.2s;
+  }
+  .playlist-card:hover { border-color: var(--accent); transform: translateY(-3px); }
+  .playlist-icon { font-size: 32px; margin-bottom: 12px; color: var(--accent); }
+  .playlist-name { font-weight: 700; margin-bottom: 4px; }
+  .playlist-count { font-size: 12px; color: var(--muted); }
+
+  /* BOTTOM PLAYER (EXPANDABLE) */
+  .bottom-player {
+    position: fixed; bottom: 0; left: 240px; right: 0; height: 90px;
+    background: var(--card); border-top: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 32px; gap: 24px;
+    z-index: 200; box-shadow: 0 -4px 20px var(--shadow);
+    transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .player-left { display: flex; align-items: center; width: 100%; gap: 24px; flex: 1; }
+  .player-now-playing { display: flex; align-items: center; gap: 16px; width: 300px; transition: all 0.4s ease; }
+  .player-art { width: 56px; height: 56px; border-radius: 8px; background: var(--surface); object-fit: cover; transition: all 0.4s ease; }
+  .player-info { flex: 1; min-width: 0; }
+  .player-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: all 0.4s ease; }
+  .player-artist { font-size: 12px; color: var(--muted); margin-top: 2px; transition: all 0.4s ease; }
+  
+  .player-controls { flex: 1; display: flex; justify-content: center; align-items: center; }
+  audio { width: 100%; max-width: 500px; outline: none; border-radius: 8px; transition: all 0.4s ease; }
+
+  /* Fullscreen Elements (Hidden by default) */
+  .player-right { display: none; }
+  .fs-close-btn { display: none; }
+  .fs-open-btn { background: transparent; border: none; color: var(--muted); font-size: 24px; cursor: pointer; transition: color 0.2s; padding: 8px; }
+  .fs-open-btn:hover { color: var(--accent); }
+
+  /* FULLSCREEN ACTIVE STATE */
+  body.fs-active { overflow: hidden; } /* Stop background from scrolling */
+  
+  body.fs-active .bottom-player {
+    left: 0; top: 0; height: 100vh; padding: 60px 10%; gap: 60px;
+    background: var(--bg); flex-direction: row; align-items: stretch;
+  }
+  
+  body.fs-active .player-left { flex-direction: column; justify-content: center; max-width: 450px; margin: auto; }
+  body.fs-active .player-now-playing { flex-direction: column; width: 100%; text-align: center; margin-bottom: 40px; }
+  body.fs-active .player-art {
+    width: 100%; height: auto; aspect-ratio: 1/1; border-radius: 16px;
+    box-shadow: 0 12px 40px var(--shadow); margin-bottom: 32px;
+  }
+  body.fs-active .player-title { font-size: 32px; font-weight: 800; white-space: normal; }
+  body.fs-active .player-artist { font-size: 18px; margin-top: 8px; }
+  body.fs-active .player-controls { max-width: 100%; width: 100%; }
+
+  body.fs-active .fs-open-btn { display: none; }
+  body.fs-active .fs-close-btn {
+    display: block; position: absolute; top: 40px; left: 40px; z-index: 10;
+  }
+
+  body.fs-active .player-right {
+    display: flex; flex-direction: column; flex: 1;
+    background: var(--surface); border-radius: 24px; padding: 40px 40px 60px 40px;
+    max-height: calc(100vh - 120px); overflow-y: auto;
+    animation: fadeIn 0.4s ease forwards;
+  }
+
+  /* Lyrics Typography */
+  .lyrics-title { font-size: 24px; font-weight: 800; margin-bottom: 24px; position: sticky; top: 0; padding-bottom: 10px; }
+  .lyrics-content { font-size: 16px; line-height: 2; color: var(--text); }
+
+  .player-right::-webkit-scrollbar { width: 8px; }
+  .player-right::-webkit-scrollbar-track { background: transparent; }
+  .player-right::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+
+  /* Mobile wrap for fullscreen */
+  @media (max-width: 900px) {
+    body.fs-active .bottom-player { flex-direction: column; padding: 80px 20px 40px; overflow-y: auto; }
+    body.fs-active .player-right { max-height: none; overflow-y: visible; margin-top: 40px;}
+    body.fs-active .fs-close-btn { top: 20px; left: 20px; }
+  }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .badge { background: var(--surface); padding: 4px 10px; border-radius: 12px; font-size: 12px; }
+  
+  .toast {
+    position: fixed; bottom: 110px; left: calc(50% + 120px); transform: translateX(-50%) translateY(16px);
+    background: var(--text); color: var(--bg); border-radius: 12px; padding: 10px 20px;
+    font-size: 13px; font-weight: 600; opacity: 0; transition: all 0.3s; pointer-events: none; z-index: 9999;
+  }
+  body.fs-active .toast { bottom: 40px; left: 50%; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo-area">
+    <div class="logo-mark"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div>
+    <div class="logo-text">Cloud<span>Play</span></div>
+  </div>
+
+  <nav class="nav-menu">
+    <div class="nav-item active" onclick="switchTab('search')" id="nav-search">🔍 Discover</div>
+    <div class="nav-item" onclick="switchTab('queue')" id="nav-queue">≡ Queue</div>
+    <div class="nav-item" onclick="switchTab('playlists')" id="nav-playlists">♥ Playlists</div>
+  </nav>
+
+  <div class="sidebar-footer">
+    <button class="btn btn-outline" style="width: 100%; padding: 10px; height: auto;" onclick="toggleTheme()">🌗 Override Theme</button>
+  </div>
+</aside>
+
+<main class="main-content">
+  <div id="tab-search" class="tab-pane active">
+    <h2>Discover Music</h2>
+    <div class="input-row">
+      <input type="text" id="searchInput" placeholder="Search for tracks or artists..." onkeydown="if(event.key === 'Enter') handleSearch()" />
+      <button class="btn" onclick="handleSearch()">Search</button>
+    </div>
+    <div class="list-container" id="searchResults">
+      <div class="empty-state">Search the global database to find music.</div>
+    </div>
+  </div>
+
+  <div id="tab-queue" class="tab-pane">
+    <div class="header-actions">
+      <h2>Up Next <span class="badge" id="queueCount">0</span></h2>
+      <div style="display:flex; gap:10px;" id="queueActions"></div>
+    </div>
+    <div class="list-container" id="queueList"></div>
+  </div>
+
+  <div id="tab-playlists" class="tab-pane">
+    <h2>Your Playlists</h2>
+    <div class="playlists-grid" id="playlistsGrid"></div>
+  </div>
+</main>
+
+<div class="bottom-player" id="playerWrapper">
+  <button class="btn btn-outline fs-close-btn" onclick="toggleFullscreen()">✕ Close</button>
+  
+  <div class="player-left">
+    <div class="player-now-playing">
+      <img src="" class="player-art" id="playerArt" style="display:none;" />
+      <div class="player-info">
+        <div class="player-title" id="playerTitle">Nothing playing</div>
+        <div class="player-artist" id="playerArtist">Select a track</div>
+      </div>
+    </div>
+    <div class="player-controls">
+      <audio id="mainAudio" controls></audio>
+    </div>
+  </div>
+
+  <div class="player-right" id="lyricsPanel">
+    <div class="lyrics-title">Lyrics</div>
+    <div class="lyrics-content" id="lyricsContent">Select a track to see lyrics...</div>
+  </div>
+
+  <button class="fs-open-btn" onclick="toggleFullscreen()" title="Expand Player">⛶</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // State Management
+  const STATE = {
+    queue: JSON.parse(localStorage.getItem('cp_queue')) || [],
+    playlists: JSON.parse(localStorage.getItem('cp_playlists')) || {},
+    activeIndex: -1,
+    themeOverride: localStorage.getItem('cp_theme'),
+    isSelecting: false,
+    selectedIndices: new Set(),
+    currentLyricsTrack: null // Tracks what lyrics are currently fetched
+  };
+
+  // Theme Logic
+  const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme() {
+    const isDark = STATE.themeOverride === 'dark' || (!STATE.themeOverride && systemPrefersDark.matches);
+    if (isDark) document.body.classList.add('dark-mode');
+    else document.body.classList.remove('dark-mode');
+  }
+  systemPrefersDark.addEventListener('change', () => { if (!STATE.themeOverride) applyTheme(); });
+
+  function toggleTheme() {
+    const currentlyDark = document.body.classList.contains('dark-mode');
+    STATE.themeOverride = currentlyDark ? 'light' : 'dark';
+    localStorage.setItem('cp_theme', STATE.themeOverride);
+    applyTheme();
+  }
+
+  // Initialize
+  // Initialize
+  function init() {
+    applyTheme();
+    const audio = document.getElementById('mainAudio');
+    audio.onended = () => { if (STATE.activeIndex + 1 < STATE.queue.length) playTrack(STATE.activeIndex + 1); };
+    
+    // NEW: Register media controls with the Operating System
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.setActionHandler('play', () => audio.play());
+      navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+      navigator.mediaSession.setActionHandler('previoustrack', () => {
+        if (STATE.activeIndex > 0) playTrack(STATE.activeIndex - 1);
+      });
+      navigator.mediaSession.setActionHandler('nexttrack', () => {
+        if (STATE.activeIndex + 1 < STATE.queue.length) playTrack(STATE.activeIndex + 1);
+      });
+    }
+
+    renderQueue();
+    renderPlaylists();
+  }
+
+  function saveData() {
+    localStorage.setItem('cp_queue', JSON.stringify(STATE.queue));
+    localStorage.setItem('cp_playlists', JSON.stringify(STATE.playlists));
+  }
+
+  // UI Navigation
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    document.getElementById(`tab-${tabId}`).classList.add('active');
+    document.getElementById(`nav-${tabId}`).classList.add('active');
+    
+    if(tabId !== 'queue' && STATE.isSelecting) {
+      STATE.isSelecting = false;
+      STATE.selectedIndices.clear();
+    }
+    if(tabId === 'queue') renderQueue();
+    if(tabId === 'playlists') renderPlaylists();
+  }
+
+  // Search Logic
+  async function handleSearch() {
+    const input = document.getElementById('searchInput').value.trim();
+    const container = document.getElementById('searchResults');
+    
+    if (!input) return toast('Type something to search');
+    container.innerHTML = '<div class="empty-state">Searching...</div>';
+    
+    try {
+      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(input)}&entity=song&limit=10`);
+      const data = await res.json();
+      
+      if (data.results.length === 0) {
+        container.innerHTML = '<div class="empty-state">No results found.</div>';
+        return;
+      }
+
+      container.innerHTML = data.results.map(track => {
+        // Upgrade iTunes 100x100 artwork to 600x600 for the fullscreen player
+        const artLarge = track.artworkUrl100.replace('100x100bb', '600x600bb');
+        
+        const tData = encodeURIComponent(JSON.stringify({
+          title: track.trackName,
+          artist: track.artistName,
+          url: track.previewUrl,
+          art: track.artworkUrl100,
+          artLarge: artLarge
+        }));
+        
+        return `
+          <div class="track-item" onclick="addToQueue('${tData}')">
+            <img src="${track.artworkUrl100}" class="track-art" />
+            <div class="track-info">
+              <div class="track-title">${esc(track.trackName)}</div>
+              <div class="track-artist">${esc(track.artistName)}</div>
+            </div>
+            <button class="btn btn-outline" style="height:32px; padding: 0 16px; font-size: 12px;">+ Queue</button>
+          </div>
+        `;
+      }).join('');
+      
+    } catch (err) {
+      container.innerHTML = '<div class="empty-state" style="color:red;">Error fetching data.</div>';
+    }
+  }
+
+  // Queue Logic
+  function addToQueue(encodedData) {
+    const track = JSON.parse(decodeURIComponent(encodedData));
+    STATE.queue.push(track);
+    saveData();
+    renderQueue();
+    toast('Added to queue');
+  }
+
+  function removeFromQueue(index, event) {
+    event.stopPropagation();
+    STATE.queue.splice(index, 1);
+    
+    if (STATE.isSelecting) {
+      const newSelections = new Set();
+      STATE.selectedIndices.forEach(i => { if (i !== index) newSelections.add(i > index ? i - 1 : i); });
+      STATE.selectedIndices = newSelections;
+    }
+
+    if (STATE.activeIndex === index) {
+      STATE.activeIndex = -1;
+      document.getElementById('mainAudio').pause();
+    } else if (STATE.activeIndex > index) { STATE.activeIndex--; }
+    
+    saveData(); renderQueue();
+  }
+
+  function clearQueue() {
+    if(!confirm('Clear entire queue?')) return;
+    STATE.queue = []; STATE.activeIndex = -1;
+    saveData(); renderQueue();
+  }
+
+  // Selection Mode Logic
+  function toggleSelectionMode() {
+    if (!STATE.queue.length) return toast('Queue is empty!');
+    STATE.isSelecting = !STATE.isSelecting;
+    STATE.selectedIndices.clear();
+    renderQueue();
+  }
+
+  function toggleTrackSelection(index, event) {
+    if (STATE.selectedIndices.has(index)) STATE.selectedIndices.delete(index);
+    else STATE.selectedIndices.add(index);
+    renderQueue();
+  }
+
+  function saveSelectedAsPlaylist() {
+    if (STATE.selectedIndices.size === 0) return toast('Select at least one track!');
+    const name = prompt('Name this playlist:');
+    if (!name || !name.trim()) return;
+    
+    const newPlaylist = [];
+    Array.from(STATE.selectedIndices).sort((a,b) => a - b).forEach(i => newPlaylist.push(STATE.queue[i]));
+    
+    STATE.playlists[name.trim()] = newPlaylist;
+    saveData(); toast('Playlist saved!');
+    
+    STATE.isSelecting = false; STATE.selectedIndices.clear();
+    renderQueue(); renderPlaylists();
+  }
+
+  function renderQueue() {
+    const container = document.getElementById('queueList');
+    const actionContainer = document.getElementById('queueActions');
+    document.getElementById('queueCount').textContent = STATE.queue.length;
+
+    if (STATE.isSelecting) {
+      actionContainer.innerHTML = `
+        <button class="btn btn-outline" style="height: 38px;" onclick="toggleSelectionMode()">Cancel</button>
+        <button class="btn" style="height: 38px;" onclick="saveSelectedAsPlaylist()">Save Selected (${STATE.selectedIndices.size})</button>
+      `;
+    } else {
+      actionContainer.innerHTML = `
+        <button class="btn btn-outline" style="height: 38px;" onclick="toggleSelectionMode()">Create Playlist</button>
+        <button class="btn btn-outline" style="height: 38px;" onclick="clearQueue()">Clear Queue</button>
+      `;
+    }
+
+    if (!STATE.queue.length) {
+      container.innerHTML = '<div class="empty-state">Queue is empty. Find some music!</div>';
+      return;
+    }
+
+    container.innerHTML = STATE.queue.map((t, i) => {
+      const isSelected = STATE.selectedIndices.has(i);
+      const isPlaying = (i === STATE.activeIndex && !STATE.isSelecting);
+      
+      let classes = 'track-item';
+      if (isPlaying) classes += ' playing';
+      if (STATE.isSelecting) classes += ' selecting';
+      if (isSelected) classes += ' selected';
+
+      const clickAction = STATE.isSelecting ? `toggleTrackSelection(${i}, event)` : `playTrack(${i})`;
+
+      return `
+        <div class="${classes}" onclick="${clickAction}">
+          ${STATE.isSelecting ? `<div class="custom-checkbox ${isSelected ? 'checked' : ''}"></div>` : ''}
+          <img src="${t.art}" class="track-art" />
+          <div class="track-info">
+            <div class="track-title">${esc(t.title)}</div>
+            <div class="track-artist">${esc(t.artist)}</div>
+          </div>
+          ${!STATE.isSelecting ? `<button class="btn btn-outline" style="height:32px; padding: 0 12px; font-size: 12px; border:none;" onclick="removeFromQueue(${i}, event)">✕</button>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Playback & Fullscreen Logic
+  // Playback & Fullscreen Logic
+  function playTrack(index) {
+    const t = STATE.queue[index];
+    if (!t) return;
+    STATE.activeIndex = index;
+    
+    const art = document.getElementById('playerArt');
+    art.src = t.artLarge || t.art; // Prefer high-res if available
+    art.style.display = 'block';
+    
+    document.getElementById('playerTitle').textContent = t.title;
+    document.getElementById('playerArtist').textContent = t.artist;
+    
+    const audio = document.getElementById('mainAudio');
+    audio.src = t.url;
+    
+    // Handle autoplay restrictions gracefully
+    audio.play().catch(err => toast('Press play to continue'));
+
+    // NEW: Tell the OS exactly what song is playing to keep the tab awake
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: t.title,
+        artist: t.artist,
+        album: 'CloudPlay Pro',
+        artwork: [
+          { src: t.artLarge || t.art, sizes: '512x512', type: 'image/jpeg' }
+        ]
+      });
+    }
+
+    // If fullscreen is open, fetch lyrics immediately
+    if (document.body.classList.contains('fs-active')) {
+      fetchLyrics(t.artist, t.title);
+    } else {
+      STATE.currentLyricsTrack = null;
+      document.getElementById('lyricsContent').innerHTML = '<div style="opacity:0.5;">Lyrics will appear here...</div>';
+    }
+
+    if(document.getElementById('tab-queue').classList.contains('active')) renderQueue();
+  }
+
+  function toggleFullscreen() {
+    document.body.classList.toggle('fs-active');
+    
+    if (document.body.classList.contains('fs-active')) {
+      const t = STATE.queue[STATE.activeIndex];
+      if (t && STATE.currentLyricsTrack !== t.title) {
+        fetchLyrics(t.artist, t.title);
+      }
+    }
+  }
+
+  // Lyrics Logic (using LRCLIB API)
+  async function fetchLyrics(artist, title) {
+    const content = document.getElementById('lyricsContent');
+    content.innerHTML = '<div style="opacity:0.5;">Searching global database...</div>';
+    STATE.currentLyricsTrack = title;
+    
+    // Clean up title (remove "feat." tags etc.) for better search results
+    const cleanTitle = title.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '').trim();
+    
+    try {
+      const url = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(artist)}&track_name=${encodeURIComponent(cleanTitle)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Not found');
+      
+      const data = await res.json();
+      
+      if (data.plainLyrics) {
+        content.innerHTML = esc(data.plainLyrics).replace(/\n/g, '<br>');
+      } else if (data.syncedLyrics) {
+        const stripped = data.syncedLyrics.replace(/\[\d{2}:\d{2}\.\d{2,3}\]/g, '').trim();
+        content.innerHTML = esc(stripped).replace(/\n/g, '<br>');
+      } else {
+        content.innerHTML = '<div style="opacity:0.5;">Instrumental or no lyrics available.</div>';
+      }
+    } catch (err) {
+      content.innerHTML = '<div style="opacity:0.5;">No lyrics found for this track.</div>';
+    }
+  }
+
+  // Playlist Load/Delete
+  function loadPlaylist(name) {
+    if(!confirm(`Load "${name}"? This will replace your current queue.`)) return;
+    STATE.queue = [...STATE.playlists[name]]; STATE.activeIndex = -1;
+    saveData(); switchTab('queue');
+    if(STATE.queue.length > 0) playTrack(0);
+  }
+
+  function deletePlaylist(name, event) {
+    event.stopPropagation();
+    if(!confirm(`Delete playlist "${name}"?`)) return;
+    delete STATE.playlists[name]; saveData(); renderPlaylists();
+  }
+
+  function renderPlaylists() {
+    const container = document.getElementById('playlistsGrid');
+    const names = Object.keys(STATE.playlists);
+
+    if (!names.length) {
+      container.innerHTML = '<div style="grid-column: 1/-1;" class="empty-state">No playlists yet.<br>Go to your Queue and click "Create Playlist".</div>';
+      return;
+    }
+
+    container.innerHTML = names.map(name => `
+      <div class="playlist-card" onclick="loadPlaylist('${esc(name)}')">
+        <div class="playlist-icon">💽</div>
+        <div class="playlist-name">${esc(name)}</div>
+        <div class="playlist-count">${STATE.playlists[name].length} tracks</div>
+        <button class="btn btn-outline" style="margin-top: 12px; padding: 4px 8px; font-size: 11px; width: 100%; border:none; color:var(--muted);" onclick="deletePlaylist('${esc(name)}', event)">Delete</button>
+      </div>
+    `).join('');
+  }
+
+  // Utilities
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  init();
+</script>
+</body>
+</html>

@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Embedder</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #f0ede8;
+    --surface: #e8e4dd;
+    --surface2: #ddd8d0;
+    --border: #c8c2b8;
+    --text: #1a1714;
+    --text2: #6b6460;
+    --accent: #c84b2f;
+    --accent2: #e8622a;
+    --accent-glow: rgba(200,75,47,0.15);
+    --shadow: rgba(0,0,0,0.12);
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+    --radius: 6px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f0e0d;
+      --surface: #1a1816;
+      --surface2: #242220;
+      --border: #38342f;
+      --text: #f0ede8;
+      --text2: #8a8480;
+      --accent: #e05a38;
+      --accent2: #f07040;
+      --accent-glow: rgba(224,90,56,0.2);
+      --shadow: rgba(0,0,0,0.5);
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--mono);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.03em;
+    color: var(--accent);
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  .logo span { color: var(--text); }
+
+  .url-bar {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0 10px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .url-bar:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .url-prefix {
+    font-size: 11px;
+    color: var(--text2);
+    white-space: nowrap;
+  }
+
+  .url-input {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text);
+    padding: 8px 0;
+  }
+
+  .url-input::placeholder { color: var(--text2); }
+
+  /* ── TOOLBAR ── */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .seg {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .seg button {
+    background: none;
+    border: none;
+    padding: 6px 11px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text2);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    border-right: 1px solid var(--border);
+    letter-spacing: 0.02em;
+  }
+
+  .seg button:last-child { border-right: none; }
+
+  .seg button.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .seg button:not(.active):hover { background: var(--surface2); color: var(--text); }
+
+  .btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+  }
+
+  .btn:hover { background: var(--surface); border-color: var(--accent); }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .btn.primary:hover { background: var(--accent2); border-color: var(--accent2); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+  .btn.icon-btn {
+    padding: 6px 8px;
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 240px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: width 0.25s cubic-bezier(.4,0,.2,1), opacity 0.2s;
+  }
+
+  .sidebar.collapsed { width: 0; opacity: 0; pointer-events: none; }
+
+  .sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .sidebar-title {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text2);
+  }
+
+  .saved-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+
+  .saved-list::-webkit-scrollbar { width: 4px; }
+  .saved-list::-webkit-scrollbar-track { background: transparent; }
+  .saved-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .empty-state {
+    padding: 24px 12px;
+    text-align: center;
+    color: var(--text2);
+    font-size: 11px;
+    line-height: 1.7;
+  }
+
+  .empty-state .empty-icon { font-size: 24px; margin-bottom: 8px; display: block; opacity: 0.4; }
+
+  .saved-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background 0.15s;
+    border: 1px solid transparent;
+    margin-bottom: 2px;
+    group: true;
+  }
+
+  .saved-item:hover { background: var(--surface2); border-color: var(--border); }
+  .saved-item.active-item { background: var(--accent-glow); border-color: var(--accent); }
+
+  .saved-item-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .saved-item-name {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .saved-item-meta {
+    font-size: 10px;
+    color: var(--text2);
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .tag {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1px 4px;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--text2);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .saved-item-del {
+    opacity: 0;
+    background: none;
+    border: none;
+    color: var(--text2);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 4px;
+    border-radius: 3px;
+    transition: opacity 0.15s, color 0.15s, background 0.15s;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .saved-item:hover .saved-item-del { opacity: 1; }
+  .saved-item-del:hover { color: var(--accent); background: var(--accent-glow); }
+
+  /* ── VIEWPORT ── */
+  .viewport {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .embed-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .embed-container iframe,
+  .embed-container embed {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+  }
+
+  /* ── PLACEHOLDER ── */
+  .placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 32px;
+    text-align: center;
+  }
+
+  .placeholder-art {
+    width: 80px;
+    height: 80px;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    opacity: 0.4;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .placeholder-art::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    background: linear-gradient(135deg, var(--accent) 0%, transparent 60%);
+    opacity: 0.15;
+  }
+
+  .placeholder h2 {
+    font-family: var(--sans);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .placeholder p {
+    font-size: 12px;
+    color: var(--text2);
+    max-width: 300px;
+    line-height: 1.7;
+  }
+
+  .placeholder code {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  /* ── STATUS BAR ── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 14px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    font-size: 10px;
+    color: var(--text2);
+    letter-spacing: 0.03em;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  .status-dot.live { background: #4caf76; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.5} }
+
+  .status-url { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── SAVE DIALOG ── */
+  .dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .dialog-backdrop.open { opacity: 1; pointer-events: all; }
+
+  .dialog {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    width: 360px;
+    box-shadow: 0 24px 64px var(--shadow);
+    transform: translateY(8px);
+    transition: transform 0.2s;
+  }
+
+  .dialog-backdrop.open .dialog { transform: translateY(0); }
+
+  .dialog h3 {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+
+  .field {
+    margin-bottom: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 11px;
+    color: var(--text2);
+    margin-bottom: 5px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+  }
+
+  .field input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .dialog-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 20px;
+  }
+
+  /* ── FULLSCREEN ── */
+  .embed-container:fullscreen,
+  .embed-container:-webkit-full-screen {
+    background: #000;
+  }
+
+  /* toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(16px);
+    background: var(--text);
+    color: var(--bg);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 8px 16px;
+    border-radius: 100px;
+    z-index: 300;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    white-space: nowrap;
+  }
+
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">embed<span>.</span></div>
+
+  <div class="url-bar">
+    <span class="url-prefix">url →</span>
+    <input class="url-input" id="urlInput" type="text" placeholder="paste a URL here and press Enter…" autocomplete="off" spellcheck="false">
+  </div>
+
+  <div class="toolbar">
+    <!-- Embed type toggle -->
+    <div class="seg" title="Embed method">
+      <button id="btnIframe" class="active" onclick="setMode('iframe')">iframe</button>
+      <button id="btnEmbed" onclick="setMode('embed')">&lt;embed&gt;</button>
+    </div>
+
+    <button class="btn primary" onclick="loadUrl()">Load</button>
+    <button class="btn" onclick="saveDialog()">+ Save</button>
+    <button class="btn icon-btn" id="btnFullscreen" title="Fullscreen" onclick="goFullscreen()" style="display:none">⛶</button>
+    <button class="btn icon-btn" id="btnSidebar" title="Toggle saved" onclick="toggleSidebar()">☰</button>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title">Saved</span>
+      <button class="btn" style="padding:3px 8px;font-size:10px" onclick="clearAll()">Clear all</button>
+    </div>
+    <div class="saved-list" id="savedList"></div>
+  </aside>
+
+  <!-- VIEWPORT -->
+  <div class="viewport">
+    <div class="embed-container" id="embedContainer">
+      <div class="placeholder" id="placeholder">
+        <div class="placeholder-art">🌐</div>
+        <h2>Embedder</h2>
+        <p>Paste any URL in the bar above and hit <code>Enter</code> or <strong>Load</strong>. Switch between <code>iframe</code> and <code>&lt;embed&gt;</code> tags, save favourites, and go fullscreen.</p>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-url" id="statusUrl">no embed loaded</span>
+      <span id="statusMode"></span>
+    </div>
+  </div>
+</div>
+
+<!-- SAVE DIALOG -->
+<div class="dialog-backdrop" id="dialogBackdrop" onclick="closeDialog(event)">
+  <div class="dialog">
+    <h3>Save embed</h3>
+    <div class="field">
+      <label>Name</label>
+      <input id="saveName" type="text" placeholder="My favourite site">
+    </div>
+    <div class="field">
+      <label>URL</label>
+      <input id="saveUrl" type="text" placeholder="https://…">
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" onclick="closeDialog()">Cancel</button>
+      <button class="btn primary" onclick="confirmSave()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+  let mode = 'iframe';
+  let currentUrl = '';
+  let sidebarOpen = true;
+  let saves = JSON.parse(localStorage.getItem('embedder_saves') || '[]');
+
+  const urlInput = document.getElementById('urlInput');
+  const embedContainer = document.getElementById('embedContainer');
+  const placeholder = document.getElementById('placeholder');
+  const statusDot = document.getElementById('statusDot');
+  const statusUrl = document.getElementById('statusUrl');
+  const statusMode = document.getElementById('statusMode');
+  const btnFullscreen = document.getElementById('btnFullscreen');
+  const btnIframe = document.getElementById('btnIframe');
+  const btnEmbed = document.getElementById('btnEmbed');
+  const sidebar = document.getElementById('sidebar');
+  const savedList = document.getElementById('savedList');
+  const dialogBackdrop = document.getElementById('dialogBackdrop');
+
+  // ── URL normalization ──
+  function normalizeUrl(raw) {
+    raw = raw.trim();
+    if (!raw) return null;
+    if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+    try { new URL(raw); return raw; } catch { return null; }
+  }
+
+  // ── Mode ──
+  function setMode(m) {
+    mode = m;
+    btnIframe.classList.toggle('active', m === 'iframe');
+    btnEmbed.classList.toggle('active', m === 'embed');
+    // Reload if something is embedded
+    if (currentUrl) loadUrl(currentUrl);
+  }
+
+  // ── Load ──
+  function loadUrl(url) {
+    const raw = url || urlInput.value;
+    const finalUrl = normalizeUrl(raw);
+    if (!finalUrl) { showToast('Please enter a valid URL'); return; }
+
+    urlInput.value = finalUrl;
+    currentUrl = finalUrl;
+    placeholder.style.display = 'none';
+
+    // Remove old embed
+    const old = embedContainer.querySelector('iframe, embed');
+    if (old) old.remove();
+
+    if (mode === 'iframe') {
+      const iframe = document.createElement('iframe');
+      iframe.src = finalUrl;
+      iframe.allowFullscreen = true;
+      iframe.setAttribute('allow', 'fullscreen');
+      iframe.sandbox = 'allow-scripts allow-same-origin allow-forms allow-popups allow-presentation';
+      embedContainer.appendChild(iframe);
+      btnFullscreen.style.display = '';
+    } else {
+      const em = document.createElement('embed');
+      em.src = finalUrl;
+      em.type = 'text/html';
+      embedContainer.appendChild(em);
+      btnFullscreen.style.display = 'none';
+    }
+
+    statusDot.classList.add('live');
+    statusUrl.textContent = finalUrl;
+    statusMode.textContent = mode === 'iframe' ? '<iframe>' : '<embed>';
+
+    highlightActive(finalUrl);
+  }
+
+  // ── Fullscreen ──
+  function goFullscreen() {
+    if (!currentUrl || mode !== 'iframe') return;
+    if (embedContainer.requestFullscreen) embedContainer.requestFullscreen();
+    else if (embedContainer.webkitRequestFullscreen) embedContainer.webkitRequestFullscreen();
+  }
+
+  // ── Sidebar ──
+  function toggleSidebar() {
+    sidebarOpen = !sidebarOpen;
+    sidebar.classList.toggle('collapsed', !sidebarOpen);
+  }
+
+  // ── Save ──
+  function saveDialog() {
+    document.getElementById('saveName').value = '';
+    document.getElementById('saveUrl').value = urlInput.value || '';
+    dialogBackdrop.classList.add('open');
+    setTimeout(() => document.getElementById('saveName').focus(), 50);
+  }
+
+  function closeDialog(e) {
+    if (!e || e.target === dialogBackdrop) dialogBackdrop.classList.remove('open');
+  }
+
+  function confirmSave() {
+    const name = document.getElementById('saveName').value.trim() || 'Untitled';
+    const url = normalizeUrl(document.getElementById('saveUrl').value);
+    if (!url) { showToast('Invalid URL'); return; }
+
+    saves.push({ id: Date.now(), name, url, mode });
+    persistSaves();
+    renderSaved();
+    dialogBackdrop.classList.remove('open');
+    showToast(`"${name}" saved`);
+  }
+
+  function deleteSave(id) {
+    saves = saves.filter(s => s.id !== id);
+    persistSaves();
+    renderSaved();
+  }
+
+  function clearAll() {
+    if (!saves.length) return;
+    saves = [];
+    persistSaves();
+    renderSaved();
+    showToast('Cleared all saves');
+  }
+
+  function persistSaves() { localStorage.setItem('embedder_saves', JSON.stringify(saves)); }
+
+  function loadSave(s) {
+    setMode(s.mode || 'iframe');
+    urlInput.value = s.url;
+    loadUrl(s.url);
+  }
+
+  function highlightActive(url) {
+    document.querySelectorAll('.saved-item').forEach(el => {
+      el.classList.toggle('active-item', el.dataset.url === url);
+    });
+  }
+
+  function renderSaved() {
+    if (!saves.length) {
+      savedList.innerHTML = '<div class="empty-state"><span class="empty-icon">📌</span>No saved embeds yet.<br>Load a URL and click <strong>+ Save</strong>.</div>';
+      return;
+    }
+    savedList.innerHTML = saves.map(s => `
+      <div class="saved-item" data-url="${s.url}" onclick="loadSave(${JSON.stringify(s).replace(/"/g,'&quot;')})">
+        <div class="saved-item-info">
+          <div class="saved-item-name">${escapeHtml(s.name)}</div>
+          <div class="saved-item-meta">
+            <span class="tag">${s.mode || 'iframe'}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:130px">${escapeHtml(s.url)}</span>
+          </div>
+        </div>
+        <button class="saved-item-del" title="Remove" onclick="event.stopPropagation();deleteSave(${s.id})">×</button>
+      </div>
+    `).join('');
+
+    if (currentUrl) highlightActive(currentUrl);
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Toast ──
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // ── Keyboard ──
+  urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadUrl(); });
+  document.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); urlInput.focus(); urlInput.select(); }
+    if (e.key === 'Escape') dialogBackdrop.classList.remove('open');
+  });
+
+  // ── Init ──
+  renderSaved();
+</script>
+</body>
+</html>

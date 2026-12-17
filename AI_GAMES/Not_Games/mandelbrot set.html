@@ -1,0 +1,278 @@
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #000; }
+#wrap { position: relative; width: 100%; height: 580px; background: #000; overflow: hidden; font-family: 'Courier New', monospace; }
+canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: crosshair; }
+#hud { position: absolute; top: 12px; left: 12px; color: rgba(255,255,255,0.7); font-size: 11px; line-height: 1.8; pointer-events: none; text-shadow: 0 0 6px rgba(0,0,0,0.9); }
+#hud span { color: rgba(120,220,255,0.9); }
+#controls { position: absolute; bottom: 12px; right: 12px; display: flex; flex-direction: column; gap: 6px; }
+.btn { background: rgba(0,0,0,0.6); border: 0.5px solid rgba(255,255,255,0.25); color: rgba(255,255,255,0.8); font-family: 'Courier New', monospace; font-size: 11px; padding: 6px 12px; cursor: pointer; letter-spacing: 0.05em; transition: background 0.15s; }
+.btn:hover { background: rgba(60,120,200,0.4); border-color: rgba(120,180,255,0.5); }
+#palette-bar { position: absolute; bottom: 12px; left: 12px; display: flex; gap: 6px; }
+.pal { width: 22px; height: 22px; cursor: pointer; border: 1.5px solid transparent; }
+.pal.active { border-color: rgba(255,255,255,0.8); }
+#progress { position: absolute; top: 0; left: 0; height: 2px; background: rgba(100,180,255,0.7); width: 0%; transition: width 0.1s; pointer-events: none; }
+#tip { position: absolute; top: 12px; right: 12px; color: rgba(255,255,255,0.4); font-size: 10px; pointer-events: none; text-align: right; line-height: 1.7; }
+</style>
+
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="progress"></div>
+  <div id="hud">
+    Re: <span id="re">−0.5</span> &nbsp; Im: <span id="im">0</span><br>
+    Zoom: <span id="zoom">1×</span><br>
+    Iter: <span id="iter">256</span>
+  </div>
+  <div id="tip">scroll to zoom<br>click to center<br>drag to pan</div>
+  <div id="palette-bar">
+    <canvas class="pal active" id="p0" width="22" height="22"></canvas>
+    <canvas class="pal" id="p1" width="22" height="22"></canvas>
+    <canvas class="pal" id="p2" width="22" height="22"></canvas>
+    <canvas class="pal" id="p3" width="22" height="22"></canvas>
+    <canvas class="pal" id="p4" width="22" height="22"></canvas>
+  </div>
+  <div id="controls">
+    <button class="btn" id="btnReset">↺ reset</button>
+    <button class="btn" id="btnJulia">julia mode</button>
+    <button class="btn" id="btnHQ">HQ render</button>
+  </div>
+</div>
+
+<script>
+const wrap = document.getElementById('wrap');
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const prog = document.getElementById('progress');
+
+let W, H;
+let cx = -0.5, cy = 0, zoom = 0.4;
+let maxIter = 256;
+let palette = 0;
+let juliaMode = false;
+let juliaC = { r: -0.7269, i: 0.1889 };
+let rendering = false;
+let renderVersion = 0;
+let hqMode = false;
+
+const palettes = [
+  (t, m) => {
+    if (t >= m) return [0, 0, 0];
+    const s = t / m;
+    const h = (s * 6.28) % 6.28;
+    const r = Math.max(0, Math.min(1, 1.5 - Math.abs(h - 3.14)));
+    const g = Math.max(0, Math.min(1, 1.5 - Math.abs(h - 1.57)));
+    const b = Math.max(0, Math.min(1, 1.5 - Math.abs(h % 6.28 - 4.71)));
+    return [r * 255 | 0, g * 255 | 0, b * 255 | 0];
+  },
+  (t, m) => {
+    if (t >= m) return [0, 0, 0];
+    const s = t / m;
+    const v = Math.pow(s, 0.4);
+    return [v * 255 | 0, v * 200 | 0, v * 60 | 0];
+  },
+  (t, m) => {
+    if (t >= m) return [0, 0, 0];
+    const s = Math.pow(t / m, 0.5);
+    return [(Math.sin(s * 3.14 * 3) * 0.5 + 0.5) * 255 | 0, (Math.sin(s * 3.14 * 3 + 2.1) * 0.5 + 0.5) * 200 | 0, 255];
+  },
+  (t, m) => {
+    if (t >= m) return [0, 0, 0];
+    const s = t / m;
+    const r = Math.sin(s * 12) * 0.5 + 0.5;
+    const g = Math.sin(s * 12 + 2.09) * 0.5 + 0.5;
+    const b = Math.sin(s * 12 + 4.19) * 0.5 + 0.5;
+    return [r * 255 | 0, g * 255 | 0, b * 255 | 0];
+  },
+  (t, m) => {
+    if (t >= m) return [0, 0, 0];
+    const s = Math.pow(t / m, 0.6);
+    return [s * 220 | 0, (s * s) * 180 | 0, s * 255 | 0];
+  }
+];
+
+function resize() {
+  const rect = wrap.getBoundingClientRect();
+  W = rect.width | 0;
+  H = rect.height | 0;
+  canvas.width = W;
+  canvas.height = H;
+  scheduleRender();
+}
+
+function mandelbrot(cr, ci, maxI) {
+  let zr = 0, zi = 0, i = 0;
+  while (i < maxI && zr * zr + zi * zi < 4) {
+    const tmp = zr * zr - zi * zi + cr;
+    zi = 2 * zr * zi + ci;
+    zr = tmp;
+    i++;
+  }
+  if (i === maxI) return maxI;
+  const log2 = Math.log(zr * zr + zi * zi) / (2 * Math.LN2);
+  return i + 1 - Math.log(log2) / Math.LN2;
+}
+
+function julia(zr, zi, cr, ci, maxI) {
+  let i = 0;
+  while (i < maxI && zr * zr + zi * zi < 4) {
+    const tmp = zr * zr - zi * zi + cr;
+    zi = 2 * zr * zi + ci;
+    zr = tmp;
+    i++;
+  }
+  if (i === maxI) return maxI;
+  const log2 = Math.log(zr * zr + zi * zi) / (2 * Math.LN2);
+  return i + 1 - Math.log(log2) / Math.LN2;
+}
+
+let renderTimer = null;
+function scheduleRender(delay = 50) {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(doRender, delay);
+}
+
+async function doRender() {
+  if (!W || !H) return;
+  const ver = ++renderVersion;
+  rendering = true;
+  prog.style.width = '0%';
+
+  const scale = 1 / (Math.min(W, H) * zoom);
+  const imgData = ctx.createImageData(W, H);
+  const data = imgData.data;
+  const pal = palettes[palette];
+
+  const CHUNK = 16;
+  for (let y = 0; y < H; y += CHUNK) {
+    if (ver !== renderVersion) return;
+    for (let row = y; row < Math.min(y + CHUNK, H); row++) {
+      for (let x = 0; x < W; x++) {
+        const pr = (x - W / 2) * scale + cx;
+        const pi = (row - H / 2) * scale + cy;
+        let t;
+        if (juliaMode) {
+          t = julia(pr, pi, juliaC.r, juliaC.i, maxIter);
+        } else {
+          t = mandelbrot(pr, pi, maxIter);
+        }
+        const [r, g, b] = pal(t, maxIter);
+        const idx = (row * W + x) * 4;
+        data[idx] = r; data[idx+1] = g; data[idx+2] = b; data[idx+3] = 255;
+      }
+    }
+    prog.style.width = ((y / H) * 100).toFixed(0) + '%';
+    await new Promise(r => setTimeout(r, 0));
+  }
+  if (ver !== renderVersion) return;
+  ctx.putImageData(imgData, 0, 0);
+  prog.style.width = '100%';
+  setTimeout(() => { if (ver === renderVersion) prog.style.width = '0%'; }, 400);
+  updateHUD();
+  rendering = false;
+}
+
+function updateHUD() {
+  const scale = 1 / (Math.min(W, H) * zoom);
+  document.getElementById('re').textContent = cx.toFixed(Math.min(14, Math.max(3, Math.log10(zoom) + 3 | 0)));
+  document.getElementById('im').textContent = cy.toFixed(Math.min(14, Math.max(3, Math.log10(zoom) + 3 | 0)));
+  document.getElementById('zoom').textContent = zoom < 1e6 ? (zoom.toFixed(2) + '×') : zoom.toExponential(2) + '×';
+  document.getElementById('iter').textContent = maxIter;
+}
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const scale = 1 / (Math.min(W, H) * zoom);
+  const mx = (e.offsetX - W / 2) * scale + cx;
+  const my = (e.offsetY - H / 2) * scale + cy;
+  const factor = e.deltaY < 0 ? 1.5 : 1 / 1.5;
+  zoom *= factor;
+  cx = mx - (e.offsetX - W / 2) * (1 / (Math.min(W, H) * zoom));
+  cy = my - (e.offsetY - H / 2) * (1 / (Math.min(W, H) * zoom));
+  maxIter = Math.min(2000, 64 + Math.log2(zoom) * 48 | 0);
+  scheduleRender(80);
+}, { passive: false });
+
+canvas.addEventListener('click', e => {
+  if (dragged) return;
+  const scale = 1 / (Math.min(W, H) * zoom);
+  cx += (e.offsetX - W / 2) * scale;
+  cy += (e.offsetY - H / 2) * scale;
+  scheduleRender(80);
+});
+
+let dragStart = null, dragged = false;
+canvas.addEventListener('mousedown', e => { dragStart = { x: e.clientX, y: e.clientY, cx, cy }; dragged = false; });
+canvas.addEventListener('mousemove', e => {
+  if (!dragStart) return;
+  const dx = e.clientX - dragStart.x;
+  const dy = e.clientY - dragStart.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) {
+    dragged = true;
+    const scale = 1 / (Math.min(W, H) * zoom);
+    cx = dragStart.cx - dx * scale;
+    cy = dragStart.cy - dy * scale;
+    scheduleRender(120);
+  }
+  if (juliaMode) {
+    const scale = 1 / (Math.min(W, H) * zoom);
+    juliaC.r = (e.offsetX - W / 2) * scale + cx;
+    juliaC.i = (e.offsetY - H / 2) * scale + cy;
+  }
+});
+canvas.addEventListener('mouseup', () => { dragStart = null; });
+canvas.addEventListener('touchstart', e => { e.preventDefault(); const t = e.touches[0]; dragStart = { x: t.clientX, y: t.clientY, cx, cy }; dragged = false; }, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  const dx = t.clientX - dragStart.x;
+  const dy = t.clientY - dragStart.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) {
+    dragged = true;
+    const scale = 1 / (Math.min(W, H) * zoom);
+    cx = dragStart.cx - dx * scale;
+    cy = dragStart.cy - dy * scale;
+    scheduleRender(120);
+  }
+}, { passive: false });
+canvas.addEventListener('touchend', () => { dragStart = null; });
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  cx = -0.5; cy = 0; zoom = 0.4; maxIter = 256; juliaMode = false;
+  document.getElementById('btnJulia').textContent = 'julia mode';
+  scheduleRender();
+});
+
+document.getElementById('btnJulia').addEventListener('click', () => {
+  juliaMode = !juliaMode;
+  document.getElementById('btnJulia').textContent = juliaMode ? '← mandelbrot' : 'julia mode';
+  document.getElementById('tip').innerHTML = juliaMode ? 'move mouse to<br>change julia param' : 'scroll to zoom<br>click to center<br>drag to pan';
+  scheduleRender();
+});
+
+document.getElementById('btnHQ').addEventListener('click', () => {
+  hqMode = !hqMode;
+  maxIter = hqMode ? Math.max(maxIter, 1000) : 256;
+  document.getElementById('btnHQ').textContent = hqMode ? 'HQ: on' : 'HQ render';
+  scheduleRender(100);
+});
+
+[0,1,2,3,4].forEach(i => {
+  const pc = document.getElementById('p' + i);
+  const pctx = pc.getContext('2d');
+  for (let x = 0; x < 22; x++) {
+    const [r, g, b] = palettes[i](x, 22);
+    pctx.fillStyle = `rgb(${r},${g},${b})`;
+    pctx.fillRect(x, 0, 1, 22);
+  }
+  pc.addEventListener('click', () => {
+    document.querySelectorAll('.pal').forEach(p => p.classList.remove('active'));
+    pc.classList.add('active');
+    palette = i;
+    scheduleRender();
+  });
+});
+
+window.addEventListener('resize', resize);
+setTimeout(resize, 0);
+</script>

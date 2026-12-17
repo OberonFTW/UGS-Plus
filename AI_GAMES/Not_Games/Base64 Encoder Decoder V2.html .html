@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Base64 Tool</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:       #f0efe9;
+  --surface:  #ffffff;
+  --surface2: #f7f6f2;
+  --border:   #e2e0d8;
+  --border2:  #cccac0;
+  --text:     #18181a;
+  --sub:      #6b6a68;
+  --accent:   #4455e6;
+  --accent-s: #3346cc;
+  --accent-t: rgba(68,85,230,.10);
+  --ok:       #1a7a50;
+  --ok-t:     rgba(26,122,80,.10);
+  --err:      #c0392b;
+  --err-t:    rgba(192,57,43,.10);
+  --r:        10px;
+  --sans:     'Inter',system-ui,sans-serif;
+  --mono:     'JetBrains Mono',monospace;
+  --shadow:   0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:       #0f0f10;
+  --surface:  #1a1a1c;
+  --surface2: #141416;
+  --border:   #2a2a2e;
+  --border2:  #3a3a40;
+  --text:     #e8e8ea;
+  --sub:      #72727a;
+  --accent:   #7b8fff;
+  --accent-s: #6070ff;
+  --accent-t: rgba(123,143,255,.12);
+  --ok:       #4cd494;
+  --ok-t:     rgba(76,212,148,.10);
+  --err:      #f07070;
+  --err-t:    rgba(240,112,112,.10);
+  --shadow:   0 1px 3px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.2);
+}}
+
+body{
+  font-family:var(--sans);
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:48px 20px 72px;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ── Header ── */
+header{
+  width:100%;max-width:740px;
+  margin-bottom:32px;
+  display:flex;align-items:center;gap:12px;
+}
+.logo{
+  display:flex;align-items:center;gap:8px;
+}
+.logo-icon{
+  width:32px;height:32px;
+  background:var(--accent);
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.logo-icon svg{stroke:#fff;}
+.logo-name{
+  font-family:var(--mono);
+  font-size:1rem;font-weight:500;
+  letter-spacing:-.02em;
+  color:var(--text);
+}
+.logo-sub{
+  font-size:.72rem;
+  color:var(--sub);
+  font-weight:400;
+}
+header .spacer{flex:1;}
+.privacy-badge{
+  font-family:var(--mono);
+  font-size:.65rem;
+  color:var(--sub);
+  background:var(--border);
+  padding:4px 10px;
+  border-radius:20px;
+  letter-spacing:.03em;
+  white-space:nowrap;
+}
+
+/* ── Card shell ── */
+.card{
+  width:100%;max-width:740px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  box-shadow:var(--shadow);
+  overflow:hidden;
+}
+
+/* ── Unified nav ── */
+.nav{
+  display:flex;
+  border-bottom:1px solid var(--border);
+  background:var(--surface2);
+  padding:8px 10px;
+  gap:4px;
+}
+.nav-group{
+  display:flex;
+  gap:2px;
+  padding:0 6px;
+  position:relative;
+}
+.nav-group::after{
+  content:'';
+  position:absolute;right:0;top:20%;bottom:20%;
+  width:1px;background:var(--border2);
+}
+.nav-group:last-child::after{display:none;}
+.nav-label{
+  font-size:.6rem;
+  font-weight:600;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--sub);
+  align-self:center;
+  padding:0 6px;
+  white-space:nowrap;
+}
+.nav-btn{
+  font-family:var(--sans);
+  font-size:.78rem;
+  font-weight:500;
+  padding:5px 12px;
+  border-radius:6px;
+  border:none;
+  background:none;
+  color:var(--sub);
+  cursor:pointer;
+  transition:background .12s,color .12s;
+  white-space:nowrap;
+}
+.nav-btn:hover{background:var(--border);color:var(--text);}
+.nav-btn.active{background:var(--accent);color:#fff;font-weight:600;}
+@media(prefers-color-scheme:dark){.nav-btn.active{color:#0f1240;}}
+
+/* ── Panels ── */
+.tab-panel{display:none;}
+.tab-panel.active{display:flex;flex-direction:column;}
+.sub-panel{display:none;flex-direction:column;}
+.sub-panel.active{display:flex;}
+
+/* ── Section label ── */
+.section-label{
+  font-family:var(--mono);
+  font-size:.62rem;
+  font-weight:500;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--sub);
+  padding:10px 18px 8px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.section-label .right{
+  font-family:var(--mono);
+  font-size:.62rem;
+  font-weight:400;
+  color:var(--sub);
+  letter-spacing:.02em;
+  text-transform:none;
+}
+
+/* ── Textarea ── */
+.textarea-wrap{position:relative;}
+textarea{
+  font-family:var(--mono);
+  font-size:.82rem;
+  line-height:1.7;
+  color:var(--text);
+  background:transparent;
+  border:none;outline:none;
+  resize:vertical;
+  padding:14px 18px;
+  min-height:136px;
+  width:100%;
+  transition:background .15s;
+}
+textarea::placeholder{color:var(--sub);opacity:.7;}
+textarea:focus{background:var(--accent-t);}
+
+/* ── Arrow divider ── */
+.arrow-divider{
+  display:flex;align-items:center;
+  border-top:1px solid var(--border);
+  border-bottom:1px solid var(--border);
+  background:var(--surface2);
+  padding:8px 18px;
+  gap:8px;
+}
+.arrow-divider svg{color:var(--sub);flex-shrink:0;}
+.arrow-divider .ad-label{
+  font-family:var(--mono);
+  font-size:.62rem;
+  font-weight:500;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--sub);
+  flex:1;
+}
+.arrow-divider .copy-btn{
+  font-family:var(--mono);
+  font-size:.62rem;
+  padding:3px 9px;
+  border-radius:5px;
+  border:1px solid var(--border2);
+  background:var(--surface);
+  color:var(--sub);
+  cursor:pointer;
+  display:none;
+  transition:color .12s,border-color .12s;
+}
+.arrow-divider .copy-btn:hover{color:var(--text);border-color:var(--text);}
+.arrow-divider .copy-btn.visible{display:inline-block;}
+.arrow-divider .copy-btn.copied{color:var(--ok);border-color:var(--ok);}
+
+/* ── Scrollable Output Container ── */
+.output-scroll-container {
+  max-height: 250px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.output-text{
+  font-family:var(--mono);
+  font-size:.82rem;
+  line-height:1.7;
+  color:var(--text);
+  padding:14px 18px;
+  min-height:120px;
+  word-break:break-all;
+  white-space:pre-wrap;
+  user-select:text;
+}
+.output-text.ph{color:var(--sub);word-break:normal;opacity:.7;}
+
+/* ── Footer bar (actions) ── */
+.foot-bar{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 14px;
+  background:var(--surface2);
+  flex-wrap:wrap;
+}
+.btn{
+  font-family:var(--sans);
+  font-size:.78rem;font-weight:600;
+  padding:6px 16px;
+  border-radius:7px;border:none;
+  cursor:pointer;
+  transition:opacity .12s,background .12s;
+  white-space:nowrap;
+}
+.btn:active{opacity:.7;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover{background:var(--accent-s);}
+@media(prefers-color-scheme:dark){.btn-primary{color:#0f1240;}}
+.btn-ghost{
+  background:none;color:var(--sub);
+  border:1px solid var(--border2);
+}
+.btn-ghost:hover{color:var(--text);border-color:var(--border2);}
+.btn-dl{
+  font-family:var(--sans);
+  font-size:.78rem;font-weight:500;
+  padding:6px 14px;
+  border-radius:7px;
+  border:1px solid var(--border2);
+  background:none;color:var(--sub);
+  cursor:pointer;text-decoration:none;
+  transition:color .12s, border-color .12s;
+  display:inline-block;
+}
+.btn-dl:hover{color:var(--text);border-color:var(--text);}
+.btn-import{
+  font-family:var(--sans);
+  font-size:.78rem;font-weight:500;
+  padding:6px 14px;
+  border-radius:7px;
+  border:1px solid var(--border2);
+  background:none;color:var(--sub);
+  cursor:pointer;text-decoration:none;
+  transition:color .12s;
+}
+.btn-import:hover{color:var(--text);border-color:var(--text);}
+.spacer{flex:1;}
+.status{
+  font-family:var(--mono);font-size:.67rem;
+  padding:3px 9px;border-radius:5px;display:none;
+}
+.status.ok {display:inline-block;color:var(--ok); background:var(--ok-t);}
+.status.err{display:inline-block;color:var(--err);background:var(--err-t);}
+
+/* ── Drop zone ── */
+.drop-zone{
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;
+  margin:18px;
+  padding:40px 24px;
+  border:2px dashed var(--border2);
+  border-radius:10px;
+  cursor:pointer;
+  text-align:center;
+  transition:border-color .15s,background .15s;
+  background:var(--surface2);
+}
+.drop-zone:hover,.drop-zone.drag{
+  border-color:var(--accent);
+  background:var(--accent-t);
+}
+.dz-icon{
+  width:44px;height:44px;
+  border-radius:10px;
+  background:var(--border);
+  display:flex;align-items:center;justify-content:center;
+  transition:background .15s;
+}
+.drop-zone:hover .dz-icon,.drop-zone.drag .dz-icon{background:var(--accent-t);}
+.dz-icon svg{color:var(--sub);}
+.drop-zone:hover .dz-icon svg,.drop-zone.drag .dz-icon svg{color:var(--accent);}
+.dz-title{font-size:.85rem;font-weight:500;color:var(--text);}
+.dz-title span{color:var(--accent);text-decoration:underline;text-underline-offset:2px;}
+.dz-sub{font-family:var(--mono);font-size:.65rem;color:var(--sub);}
+.drop-zone input[type=file]{display:none;}
+
+/* ── File chip ── */
+.file-chip{
+  display:none;align-items:center;gap:8px;
+  margin:0 18px 4px;
+  padding:7px 12px;
+  background:var(--accent-t);
+  border:1px solid var(--accent);
+  border-radius:8px;
+  font-family:var(--mono);font-size:.7rem;color:var(--accent);
+}
+.file-chip.visible{display:flex;}
+.chip-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.chip-x{background:none;border:none;color:var(--sub);cursor:pointer;font-size:1.1rem;line-height:1;padding:0 2px;}
+.chip-x:hover{color:var(--err);}
+
+/* ── Media preview ── */
+.media-preview{
+  display:none;flex-direction:column;align-items:center;
+  gap:12px;padding:18px;
+  border-top:1px solid var(--border);
+}
+.media-preview.visible{display:flex;}
+.media-preview img{
+  max-width:100%;max-height:280px;
+  border-radius:6px;border:1px solid var(--border);
+  object-fit:contain;
+  box-shadow:var(--shadow);
+}
+.media-preview audio{width:100%;max-width:500px;}
+.media-preview video{
+  max-width:100%;max-height:320px;
+  border-radius:6px;border:1px solid var(--border);
+  box-shadow:var(--shadow);
+}
+
+/* ── MIME row ── */
+.mime-row{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 18px 12px;
+}
+.mime-row label{
+  font-family:var(--mono);font-size:.68rem;color:var(--sub);
+  display:flex;align-items:center;gap:6px;
+}
+select{
+  font-family:var(--mono);font-size:.7rem;
+  background:var(--surface);color:var(--text);
+  border:1px solid var(--border2);border-radius:6px;
+  padding:4px 8px;outline:none;cursor:pointer;
+}
+select:focus{border-color:var(--accent);}
+
+/* ── Placeholder for media ── */
+.media-ph{
+  font-family:var(--mono);font-size:.8rem;color:var(--sub);
+  padding:24px 18px;text-align:center;opacity:.7;
+  border-top:1px solid var(--border);
+}
+
+.gap{height:6px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="6" height="6" rx="1"/>
+        <rect x="14" y="4" width="6" height="6" rx="1"/>
+        <rect x="4" y="14" width="6" height="6" rx="1"/>
+        <path d="M14 17h6M17 14v6"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-name">base64</div>
+      <div class="logo-sub">encoder & decoder</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="privacy-badge">🔒 local only</div>
+</header>
+
+<div class="card">
+
+  <div class="nav">
+    <span class="nav-label">Type</span>
+    <div class="nav-group">
+      <button class="nav-btn active" onclick="setTab('text')">Text</button>
+      <button class="nav-btn"        onclick="setTab('image')">Image</button>
+      <button class="nav-btn"        onclick="setTab('audio')">Audio</button>
+      <button class="nav-btn"        onclick="setTab('video')">Video</button>
+    </div>
+    <span class="nav-label">Mode</span>
+    <div class="nav-group">
+      <button class="nav-btn mode active" onclick="setGlobalMode('encode')">Encode</button>
+      <button class="nav-btn mode"        onclick="setGlobalMode('decode')">Decode</button>
+    </div>
+  </div>
+
+  <div class="tab-panel active" id="tab-text">
+    <div class="sub-panel active" id="text-encode">
+      <div class="section-label">Input <span class="right" id="te-in-count"></span></div>
+      <textarea id="te-input" placeholder="Type or paste plain text…" oninput="liveTE()" spellcheck="false"></textarea>
+      <div class="arrow-divider">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+        <span class="ad-label">Base64 output</span>
+        <button class="copy-btn" id="te-copy" onclick="copyEl('te-output','te-copy')">Copy</button>
+      </div>
+      <div class="output-scroll-container">
+        <div class="output-text ph" id="te-output">Encoded output will appear here.</div>
+      </div>
+      <div class="foot-bar">
+        <button class="btn btn-primary" onclick="doTE()">Encode</button>
+        <a class="btn-dl" id="te-dl" download="encoded-base64.txt" onclick="exportCurrentInput('te-input', 'encode')">Export .txt</a>
+        <button class="btn btn-ghost"   onclick="clrTE()">Clear</button>
+        <button class="btn-import" onclick="importTxtToTA('te-input')">📂 Import .txt</button>
+        <span class="spacer"></span><span class="status" id="te-st"></span>
+      </div>
+    </div>
+    <div class="sub-panel" id="text-decode">
+      <div class="section-label">Base64 input <span class="right" id="td-in-count"></span></div>
+      <textarea id="td-input" placeholder="Paste Base64 string…" oninput="liveTD()" spellcheck="false"></textarea>
+      <div class="arrow-divider">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+        <span class="ad-label">Decoded text</span>
+        <button class="copy-btn" id="td-copy" onclick="copyEl('td-output','td-copy')">Copy</button>
+      </div>
+      <div class="output-scroll-container">
+        <div class="output-text ph" id="td-output">Decoded output will appear here.</div>
+      </div>
+      <div class="foot-bar">
+        <button class="btn btn-primary" onclick="doTD()">Decode</button>
+        <a class="btn-dl" id="td-dl" download="decoded-text.txt" onclick="exportCurrentInput('td-input', 'decode')">Export .txt</a>
+        <button class="btn btn-ghost"   onclick="clrTD()">Clear</button>
+        <button class="btn-import" onclick="importTxtToTA('td-input')">📂 Import .txt</button>
+        <span class="spacer"></span><span class="status" id="td-st"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tab-image">
+    <div class="sub-panel active" id="image-encode">
+      <div class="section-label">Image file</div>
+      <div class="drop-zone" id="img-dz"
+           onclick="document.getElementById('img-file').click()"
+           ondragover="dzOn(event,'img-dz')" ondragleave="dzOff('img-dz')" ondrop="dzDrop(event,'image')">
+        <div class="dz-icon">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="2.5"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <path d="m21 15-5-5L5 21"/>
+          </svg>
+        </div>
+        <div class="dz-title">Drop image or <span>browse</span></div>
+        <div class="dz-sub">PNG · JPG · GIF · WEBP · SVG · BMP</div>
+        <input type="file" id="img-file" accept="image/*" onchange="filePick(event,'image')"/>
+      </div>
+      <div class="file-chip" id="img-chip">
+        <span class="chip-name" id="img-chip-name"></span>
+        <button class="chip-x" onclick="clrIE()" title="Remove">×</button>
+      </div>
+      <div class="gap"></div>
+      <div class="arrow-divider">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+        <span class="ad-label">Base64 output</span>
+        <button class="copy-btn" id="ie-copy" onclick="copyEl('ie-output','ie-copy')">Copy</button>
+      </div>
+      <div class="output-scroll-container">
+        <div class="output-text ph" id="ie-output">Encoded Base64 will appear here.</div>
+      </div>
+      <div class="foot-bar">
+        <button class="btn btn-primary" onclick="doIE()">Encode</button>
+        <a class="btn-dl" id="ie-dl" download="image-base64.txt" onclick="exportMediaB64('ie-output', 'ie-dl')">Export .txt</a>
+        <button class="btn btn-ghost"   onclick="clrIE()">Clear</button>
+        <span class="spacer"></span><span class="status" id="ie-st"></span>
+      </div>
+    </div>
+    <div class="sub-panel" id="image-decode">
+      <div class="section-label">Base64 input</div>
+      <textarea id="id-input" placeholder="Paste Base64 or data URI…" spellcheck="false" style="min-height:100px"></textarea>
+      <div class="mime-row">
+        <label>MIME type
+          <select id="id-mime">
+            <option value="image/png">image/png</option>
+            <option value="image/jpeg">image/jpeg</option>
+            <option value="image/gif">image/gif</option>
+            <option value="image/webp">image/webp</option>
+            <option value="image/svg+xml">image/svg+xml</option>
+            <option value="image/bmp">image/bmp</option>
+          </select>
+        </label>
+        <span style="font-family:var(--mono);font-size:.65rem;color:var(--sub);">ignored if data URI includes type</span>
+      </div>
+      <div class="media-preview" id="id-prev">
+        <img id="id-img" src="" alt="decoded image"/>
+      </div>
+      <div class="media-ph" id="id-ph">Decoded image will appear here.</div>
+      <div class="foot-bar">
+        <button class="btn btn-primary" onclick="doID()">Decode</button>
+        <a class="btn-dl" id="id-dl" download="image" style="display:none;">Download</a>
+        <button class="btn btn-ghost"   onclick="clrID()">Clear</button>
+        <button class="btn-import" onclick="importTxtToTA('id-input')">📂 Import .txt</button>
+        <span class="spacer"></span><span class="status" id="id-st"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tab-audio">
+    <div class="sub-panel active" id="audio-encode">
+      <div class="section-label">Audio file</div>
+      <div class="drop-zone" id="aud-dz"
+           onclick="document.getElementById('aud-file').click()"
+           ondragover="dzOn(event,'aud-dz')" ondragleave="dzOff('aud-dz')" ondrop="dzDrop(event,'audio')">
+        <div class="dz-icon">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+          </svg>
+        </div>
+        <div class="dz-title">Drop audio or <span>browse</span></div>
+        <div class="dz-sub">MP3 · WAV · OGG · FLAC · AAC · M4A</div>
+        <input type="file" id="aud-file" accept="audio/*" onchange="filePick(event,'audio')"/>
+      </div>
+      <div class="file-chip" id="aud-chip">
+        <span class="chip-name" id="aud-chip-name"></span>
+        <button class="chip-x" onclick="clrAE()" title="Remove">×</button>
+      </div>
+      <div class="gap"></div>
+      <div class="arrow-divider">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+        <span class="ad-label">Base64 output</span>
+        <button class="copy-btn" id="ae-copy" onclick="copyEl('ae-output','ae-copy')">Copy</button>
+      </div>
+      <div class="output-scroll-container">
+        <div class="output-text ph" id="ae-output">Encoded Base64 will appear here.</div>
+      </div>
+      <div class="foot-bar">
+        <button class="btn btn-primary" onclick="doAE()">Encode</button>
+        <a class="btn-dl" id="ae-dl" download="audio-base64.txt" onclick="exportMediaB64('ae-output', 'ae-dl')">Export .txt</a>
+        <button class="btn btn-ghost"   onclick="clrAE()">Clear</button>
+        <span class="spacer"></span><span class="status" id="ae-st"></span>
+      </div>
+    </div>
+    <div class="sub-panel" id="audio-decode">
+      <div class="section-label">Base64 input</div>
+      <textarea id="ad-input" placeholder="Paste Base64 or data URI…" spellcheck="false" style="min-height:100px"></textarea>
+      <div class="mime-row">
+        <label>MIME type
+          <select id="ad-mime">
+            <option value="audio/mpeg">audio/mpeg (mp3)</option>
+            <option value="audio/wav">audio/wav</option>
+            <option value="audio/ogg">audio/ogg</option>
+            <option value="audio/flac">audio/flac</option>
+            <option value="audio/aac">audio/aac</option>
+            <option value="audio/mp4">audio/mp4 (m4a)</option>
+          </select>
+        </label>
+        <span style="font-family:var(--mono);font-size:.65rem;color:var(--sub);">ignored if data URI includes type</span>
+      </div>
+      <div class="media-preview" id="ad-prev">
+        <audio id="ad-player" controls></audio>
+      </div>
+      <div class="media-ph" id="ad-ph">Decoded audio will appear here.</div>
+      <div class="foot-bar">
+        <button class="btn btn-primary" onclick="doAD()">Decode</button>
+        <a class="btn-dl" id="ad-dl" download="audio" style="display:none;">Download</a>
+        <button class="btn btn-ghost"   onclick="clrAD()">Clear</button>
+        <button class="btn-import" onclick="importTxtToTA('ad-input')">📂 Import .txt</button>
+        <span class="spacer"></span><span class="status" id="ad-st"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tab-video">
+    <div class="sub-panel active" id="video-encode">
+      <div class="section-label">Video file</div>
+      <div class="drop-zone" id="vid-dz"
+           onclick="document.getElementById('vid-file').click()"
+           ondragover="dzOn(event,'vid-dz')" ondragleave="dzOff('vid-dz')" ondrop="dzDrop(event,'video')">
+        <div class="dz-icon">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <polygon points="23 7 16 12 23 17 23 7"/>
+            <rect x="1" y="5" width="15" height="14" rx="2.5"/>
+          </svg>
+        </div>
+        <div class="dz-title">Drop video or <span>browse</span></div>
+        <div class="dz-sub">MP4 · WEBM · AVI · MOV · MKV · OGV</div>
+        <input type="file" id="vid-file" accept="video/*" onchange="filePick(event,'video')"/>
+      </div>
+      <div class="file-chip" id="vid-chip">
+        <span class="chip-name" id="vid-chip-name"></span>
+        <button class="chip-x" onclick="clrVE()" title="Remove">×</button>
+      </div>
+      <div class="gap"></div>
+      <div class="arrow-divider">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+        <span class="ad-label">Base64 output</span>
+        <button class="copy-btn" id="ve-copy" onclick="copyEl('ve-output','ve-copy')">Copy</button>
+      </div>
+      <div class="output-scroll-container">
+        <div class="output-text ph" id="ve-output">Encoded Base64 will appear here.</div>
+      </div>
+      <div class="foot-bar">
+        <button class="btn btn-primary" onclick="doVE()">Encode</button>
+        <a class="btn-dl" id="ve-dl" download="video-base64.txt" onclick="exportMediaB64('ve-output', 've-dl')">Export .txt</a>
+        <button class="btn btn-ghost"   onclick="clrVE()">Clear</button>
+        <span class="spacer"></span><span class="status" id="ve-st"></span>
+      </div>
+    </div>
+    <div class="sub-panel" id="video-decode">
+      <div class="section-label">Base64 input</div>
+      <textarea id="vd-input" placeholder="Paste Base64 or data URI…" spellcheck="false" style="min-height:100px"></textarea>
+      <div class="mime-row">
+        <label>MIME type
+          <select id="vd-mime">
+            <option value="video/mp4">video/mp4</option>
+            <option value="video/webm">video/webm</option>
+            <option value="video/ogg">video/ogg</option>
+            <option value="video/x-msvideo">video/x-msvideo (avi)</option>
+            <option value="video/quicktime">video/quicktime (mov)</option>
+          </select>
+        </label>
+        <span style="font-family:var(--mono);font-size:.65rem;color:var(--sub);">ignored if data URI includes type</span>
+      </div>
+      <div class="media-preview" id="vd-prev">
+        <video id="vd-player" controls></video>
+      </div>
+      <div class="media-ph" id="vd-ph">Decoded video will appear here.</div>
+      <div class="foot-bar">
+        <button class="btn btn-primary" onclick="doVD()">Decode</button>
+        <a class="btn-dl" id="vd-dl" download="video" style="display:none;">Download</a>
+        <button class="btn btn-ghost"   onclick="clrVD()">Clear</button>
+        <button class="btn-import" onclick="importTxtToTA('vd-input')">📂 Import .txt</button>
+        <span class="spacer"></span><span class="status" id="vd-st"></span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ── state ── */
+let tab='text', gMode='encode';
+let imgFile=null, audFile=null, vidFile=null;
+const createdUrls = new Set();
+
+function cleanUrls() {
+  createdUrls.forEach(url => URL.revokeObjectURL(url));
+  createdUrls.clear();
+}
+
+/* ── nav ── */
+function setTab(t){
+  tab=t;
+  document.querySelectorAll('.nav-btn:not(.mode)').forEach((b,i)=>b.classList.toggle('active',['text','image','audio','video'][i]===t));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+}
+function setGlobalMode(m){
+  gMode=m;
+  document.querySelectorAll('.nav-btn.mode').forEach((b,i)=>b.classList.toggle('active',['encode','decode'][i]===m));
+  ['text','image','audio','video'].forEach(t=>{
+    const ep=document.getElementById(t+'-encode'), dp=document.getElementById(t+'-decode');
+    if(ep) ep.classList.toggle('active',m==='encode');
+    if(dp) dp.classList.toggle('active',m==='decode');
+  });
+}
+
+/* ── TEXT encode ── */
+function doTE(){
+  const v=document.getElementById('te-input').value;
+  const s=document.getElementById('te-st');
+  if(!v.trim()){st(s,'err','Nothing to encode');return;}
+  try{setOut('te-output','te-copy',btoa(unescape(encodeURIComponent(v))));st(s,'ok','Encoded');}
+  catch(e){st(s,'err','Encode failed');}
+}
+function liveTE(){
+  const v=document.getElementById('te-input').value;
+  cnt('te-in-count',v.length);
+  if(!v){resetOut('te-output','te-copy','Encoded output will appear here.');return;}
+  try{setOut('te-output','te-copy',btoa(unescape(encodeURIComponent(v))));}catch(e){}
+}
+function clrTE(){
+  document.getElementById('te-input').value='';
+  cnt('te-in-count',0);
+  resetOut('te-output','te-copy','Encoded output will appear here.');
+  clrSt('te-st');
+}
+
+/* ── TEXT decode ── */
+function doTD(){
+  const v=document.getElementById('td-input').value.trim();
+  const s=document.getElementById('td-st');
+  if(!v){st(s,'err','Nothing to decode');return;}
+  try{setOut('td-output','td-copy',decodeURIComponent(escape(atob(v))));st(s,'ok','Decoded');}
+  catch(e){resetOut('td-output','td-copy','Invalid Base64.');st(s,'err','Invalid Base64');}
+}
+function liveTD(){
+  const v=document.getElementById('td-input').value.trim();
+  cnt('td-in-count',v.length);
+  if(!v){resetOut('td-output','td-copy','Decoded output will appear here.');return;}
+  try{setOut('td-output','td-copy',decodeURIComponent(escape(atob(v))));}
+  catch(e){resetOut('td-output','td-copy','Decoded output will appear here.');}
+}
+function clrTD(){
+  document.getElementById('td-input').value='';
+  cnt('td-in-count',0);
+  resetOut('td-output','td-copy','Decoded output will appear here.');
+  clrSt('td-st');
+}
+
+/* ── FILE helpers ── */
+function dzOn(e,id){e.preventDefault();document.getElementById(id).classList.add('drag');}
+function dzOff(id){document.getElementById(id).classList.remove('drag');}
+function dzDrop(e,type){
+  e.preventDefault();
+  const dzId=type==='image'?'img-dz':type==='audio'?'aud-dz':'vid-dz';
+  dzOff(dzId);
+  const f=e.dataTransfer.files[0];if(f)handleFile(f,type);
+}
+function filePick(e,type){const f=e.target.files[0];if(f)handleFile(f,type);}
+function handleFile(f,type){
+  const name=f.name+' ('+fmtB(f.size)+')';
+  if(type==='image'){
+    imgFile=f;
+    document.getElementById('img-chip-name').textContent=name;
+    document.getElementById('img-chip').classList.add('visible');
+  } else if(type==='audio'){
+    audFile=f;
+    document.getElementById('aud-chip-name').textContent=name;
+    document.getElementById('aud-chip').classList.add('visible');
+  } else {
+    vidFile=f;
+    document.getElementById('vid-chip-name').textContent=name;
+    document.getElementById('vid-chip').classList.add('visible');
+  }
+}
+
+/* ── IMAGE encode ── */
+function doIE(){
+  const s=document.getElementById('ie-st');
+  if(!imgFile){st(s,'err','No file selected');return;}
+  const r=new FileReader();
+  r.onload=e=>{
+    const b64=e.target.result.split(',')[1];
+    setOut('ie-output','ie-copy',b64);
+    st(s,'ok','Encoded');
+  };
+  r.readAsDataURL(imgFile);
+}
+function clrIE(){
+  imgFile=null;
+  document.getElementById('img-file').value='';
+  document.getElementById('img-chip').classList.remove('visible');
+  resetOut('ie-output','ie-copy','Encoded Base64 will appear here.');
+  clrSt('ie-st');
+}
+
+/* ── IMAGE decode ── */
+function doID(){
+  const s=document.getElementById('id-st');
+  let raw=document.getElementById('id-input').value.trim();
+  if(!raw){st(s,'err','Nothing to decode');return;}
+  let mime=document.getElementById('id-mime').value;
+  let uri=raw.startsWith('data:')?raw:'data:'+mime+';base64,'+raw;
+  const parts=uri.split(',');
+  if(parts.length>1)parts[1]=parts[1].replace(/\s/g,'');
+  uri=parts.join(',');
+  const m=uri.match(/^data:([^;]+);base64,/);if(m)mime=m[1];
+  const img=document.getElementById('id-img');
+  img.onerror=()=>{st(s,'err','Invalid image data');showPh('id');document.getElementById('id-dl').style.display='none';};
+  img.onload=()=>{
+    showMedia('id');
+    const ext=mime.split('/')[1].replace('jpeg','jpg').replace('svg+xml','svg');
+    const dl=document.getElementById('id-dl');
+    dl.href=uri;dl.download='decoded.'+ext;dl.style.display='inline-block';
+    st(s,'ok','Decoded');
+  };
+  img.src=uri;
+}
+function clrID(){
+  document.getElementById('id-input').value='';
+  showPh('id');
+  document.getElementById('id-dl').style.display='none';
+  clrSt('id-st');
+}
+
+/* ── AUDIO encode ── */
+function doAE(){
+  const s=document.getElementById('ae-st');
+  if(!audFile){st(s,'err','No file selected');return;}
+  const r=new FileReader();
+  r.onload=e=>{
+    const b64=e.target.result.split(',')[1];
+    setOut('ae-output','ae-copy',b64);
+    st(s,'ok','Encoded');
+  };
+  r.readAsDataURL(audFile);
+}
+function clrAE(){
+  audFile=null;
+  document.getElementById('aud-file').value='';
+  document.getElementById('aud-chip').classList.remove('visible');
+  resetOut('ae-output','ae-copy','Encoded Base64 will appear here.');
+  clrSt('ae-st');
+}
+
+/* ── AUDIO decode ── */
+function doAD(){
+  const s=document.getElementById('ad-st');
+  let raw=document.getElementById('ad-input').value.trim();
+  if(!raw){st(s,'err','Nothing to decode');return;}
+  let mime=document.getElementById('ad-mime').value;
+  let uri=raw.startsWith('data:')?raw:'data:'+mime+';base64,'+raw;
+  const parts=uri.split(',');
+  if(parts.length>1)parts[1]=parts[1].replace(/\s/g,'');
+  uri=parts.join(',');
+  const m=uri.match(/^data:([^;]+);base64,/);if(m)mime=m[1];
+  try{
+    atob(uri.split(',')[1]);
+    const pl=document.getElementById('ad-player');
+    pl.src=uri;
+    showMedia('ad');
+    const extMap={'audio/mpeg':'mp3','audio/wav':'wav','audio/ogg':'ogg','audio/flac':'flac','audio/aac':'aac','audio/mp4':'m4a'};
+    const dl=document.getElementById('ad-dl');
+    dl.href=uri;dl.download='decoded.'+(extMap[mime]||'audio');dl.style.display='inline-block';
+    st(s,'ok','Decoded');
+  } catch(e){st(s,'err','Invalid Base64');document.getElementById('ad-dl').style.display='none';}
+}
+function clrAD(){
+  document.getElementById('ad-input').value='';
+  const pl=document.getElementById('ad-player');pl.pause();pl.src='';
+  showPh('ad');
+  document.getElementById('ad-dl').style.display='none';
+  clrSt('ad-st');
+}
+
+/* ── VIDEO encode ── */
+function doVE(){
+  const s=document.getElementById('ve-st');
+  if(!vidFile){st(s,'err','No file selected');return;}
+  const r=new FileReader();
+  r.onload=e=>{
+    const b64=e.target.result.split(',')[1];
+    setOut('ve-output','ve-copy',b64);
+    st(s,'ok','Encoded');
+  };
+  r.readAsDataURL(vidFile);
+}
+function clrVE(){
+  vidFile=null;
+  document.getElementById('vid-file').value='';
+  document.getElementById('vid-chip').classList.remove('visible');
+  resetOut('ve-output','ve-copy','Encoded Base64 will appear here.');
+  clrSt('ve-st');
+}
+
+/* ── VIDEO decode ── */
+function doVD(){
+  const s=document.getElementById('vd-st');
+  let raw=document.getElementById('vd-input').value.trim();
+  if(!raw){st(s,'err','Nothing to decode');return;}
+  let mime=document.getElementById('vd-mime').value;
+  let uri=raw.startsWith('data:')?raw:'data:'+mime+';base64,'+raw;
+  const parts=uri.split(',');
+  if(parts.length>1)parts[1]=parts[1].replace(/\s/g,'');
+  uri=parts.join(',');
+  const m=uri.match(/^data:([^;]+);base64,/);if(m)mime=m[1];
+  try{
+    atob(uri.split(',')[1]);
+    const pl=document.getElementById('vd-player');
+    pl.src=uri;
+    showMedia('vd');
+    const extMap={'video/mp4':'mp4','video/webm':'webm','video/ogg':'ogv','video/x-msvideo':'avi','video/quicktime':'mov'};
+    const dl=document.getElementById('vd-dl');
+    dl.href=uri;dl.download='decoded.'+(extMap[mime]||'mp4');dl.style.display='inline-block';
+    st(s,'ok','Decoded');
+  } catch(e){st(s,'err','Invalid Base64');document.getElementById('vd-dl').style.display='none';}
+}
+function clrVD(){
+  document.getElementById('vd-input').value='';
+  const pl=document.getElementById('vd-player');pl.pause();pl.src='';
+  showPh('vd');
+  document.getElementById('vd-dl').style.display='none';
+  clrSt('vd-st');
+}
+
+/* ── shared ── */
+function setOut(outId,cpId,text){
+  const el=document.getElementById(outId);
+  el.textContent=text;el.className='output-text';
+  document.getElementById(cpId).classList.add('visible');
+}
+function resetOut(outId,cpId,ph){
+  const el=document.getElementById(outId);
+  el.textContent=ph;el.className='output-text ph';
+  document.getElementById(cpId).classList.remove('visible');
+}
+function showMedia(prefix){
+  document.getElementById(prefix+'-prev').classList.add('visible');
+  document.getElementById(prefix+'-ph').style.display='none';
+}
+function showPh(prefix){
+  document.getElementById(prefix+'-prev').classList.remove('visible');
+  document.getElementById(prefix+'-ph').style.display='';
+}
+function cnt(id,n){
+  const el=document.getElementById(id);if(!el)return;
+  el.textContent=n>0?n.toLocaleString()+' chars':'';
+}
+function st(el,type,msg){
+  if(typeof el==='string')el=document.getElementById(el);
+  el.textContent=msg;el.className='status '+type;
+  clearTimeout(el._t);el._t=setTimeout(()=>{el.className='status';},3000);
+}
+function clrSt(id){document.getElementById(id).className='status';}
+async function copyEl(outId,btnId){
+  const el=document.getElementById(outId),btn=document.getElementById(btnId);
+  const text=el.textContent;
+  if(!text||el.classList.contains('ph'))return;
+  try{
+    await navigator.clipboard.writeText(text);
+    btn.textContent='Copied!';btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('copied');},2000);
+  } catch(e){btn.textContent='Failed';setTimeout(()=>{btn.textContent='Copy';},2000);}
+}
+function fmtB(b){
+  if(b<1024)return b+' B';
+  if(b<1048576)return(b/1024).toFixed(1)+' KB';
+  return(b/1048576).toFixed(2)+' MB';
+}
+
+/* ── Import .txt into a textarea ── */
+function importTxtToTA(textareaId){
+  const inp=document.createElement('input');
+  inp.type='file';
+  inp.accept='.txt,text/plain';
+  inp.onchange=e=>{
+    const f=e.target.files[0];
+    if(!f)return;
+    const r=new FileReader();
+    r.onload=ev=>{
+      document.getElementById(textareaId).value=ev.target.result;
+      if(textareaId==='te-input')liveTE();
+      else if(textareaId==='td-input')liveTD();
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+
+/* ── Real-Time Blob Exports ── */
+function exportCurrentInput(textareaId, mode) {
+  cleanUrls();
+  const inputVal = document.getElementById(textareaId).value;
+  const dlElement = document.getElementById(textareaId.split('-')[0] + '-dl');
+  
+  if (!inputVal.trim()) {
+    alert("Please enter some text before exporting.");
+    return;
+  }
+
+  let finalOutput = "";
+  if (mode === 'encode') {
+    try {
+      finalOutput = btoa(unescape(encodeURIComponent(inputVal)));
+    } catch(e) {
+      alert("Failed to compile text data."); return;
+    }
+  } else {
+    try {
+      finalOutput = decodeURIComponent(escape(atob(inputVal.trim())));
+    } catch(e) {
+      alert("Invalid Base64 payload structure inside input box."); return;
+    }
+  }
+
+  const blob = new Blob([finalOutput], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  createdUrls.add(url);
+  dlElement.href = url;
+}
+
+function exportMediaB64(outputId, dlId) {
+  cleanUrls();
+  const displayBox = document.getElementById(outputId);
+  const dlElement = document.getElementById(dlId);
+  
+  if (displayBox.classList.contains('ph') || !displayBox.textContent) {
+    alert("Please upload and execute a file transform sequence first.");
+    return;
+  }
+
+  const blob = new Blob([displayBox.textContent], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  createdUrls.add(url);
+  dlElement.href = url;
+}
+
+/* ── Keyboard shortcut ── */
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){
+    e.preventDefault();
+    const m=gMode;
+    if(tab==='text') m==='encode'?doTE():doTD();
+    else if(tab==='image') m==='encode'?doIE():doID();
+    else if(tab==='audio') m==='encode'?doAE():doAD();
+    else m==='encode'?doVE():doVD();
+  }
+});
+</script>
+</body>
+</html>

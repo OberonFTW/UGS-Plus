@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevPad — HTML/CSS/JS Editor</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #1e1f2e;
+    color: #f8f8f2;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Top bar ── */
+  #topbar {
+    display: flex;
+    align-items: center;
+    background: #13141f;
+    border-bottom: 1px solid #2a2b3d;
+    height: 46px;
+    flex-shrink: 0;
+  }
+
+  .logo {
+    padding: 0 18px;
+    font-weight: 700;
+    font-size: 14px;
+    color: #bd93f9;
+    letter-spacing: .06em;
+    border-right: 1px solid #2a2b3d;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 7px;
+  }
+
+  .logo svg { flex-shrink: 0; }
+
+  .tabs { display: flex; height: 100%; flex: 1; }
+
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 20px;
+    font-size: 13px;
+    cursor: pointer;
+    border-right: 1px solid #2a2b3d;
+    color: #8890a8;
+    transition: all .15s;
+    user-select: none;
+    height: 100%;
+    position: relative;
+  }
+
+  .tab:hover { color: #f8f8f2; background: #1a1b2a; }
+
+  .tab.active {
+    color: #f8f8f2;
+    background: #1e1f2e;
+  }
+
+  .tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: #bd93f9;
+  }
+
+  .tab-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot-html { background: #ff79c6; }
+  .dot-css  { background: #8be9fd; }
+  .dot-js   { background: #f1fa8c; }
+
+  .topbar-right { display: flex; align-items: center; height: 100%; margin-left: auto; }
+
+  .toolbar-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 16px;
+    font-size: 13px;
+    color: #8890a8;
+    cursor: pointer;
+    height: 100%;
+    border: none;
+    border-left: 1px solid #2a2b3d;
+    background: none;
+    font-family: inherit;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+
+  .toolbar-btn:hover { color: #f8f8f2; background: #1a1b2a; }
+  .toolbar-btn.run { color: #50fa7b; }
+  .toolbar-btn.run:hover { background: #1a2a1e; }
+  .toolbar-btn.dl { color: #8be9fd; }
+  .toolbar-btn.dl:hover { background: #1a2030; }
+
+  /* ── Main layout ── */
+  #main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  #editor-panel {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #2a2b3d;
+    min-width: 180px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .editor-wrap {
+    flex: 1;
+    overflow: hidden;
+    display: none;
+    flex-direction: column;
+  }
+
+  .editor-wrap.active { display: flex; }
+
+  .CodeMirror {
+    height: 100% !important;
+    font-size: 13.5px;
+    font-family: 'Fira Mono', 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+    background: #1e1f2e;
+    line-height: 1.65;
+  }
+
+  .CodeMirror-scroll { overflow: auto !important; }
+  .CodeMirror-gutters { background: #1a1b2a; border-right: 1px solid #2a2b3d; }
+  .CodeMirror-linenumber { color: #4a5270; }
+
+  /* ── Resizer ── */
+  #resizer {
+    width: 5px;
+    cursor: col-resize;
+    background: transparent;
+    flex-shrink: 0;
+    transition: background .15s;
+    z-index: 10;
+  }
+
+  #resizer:hover, #resizer.dragging { background: #bd93f9; }
+
+  /* ── Preview panel ── */
+  #preview-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+  }
+
+  #preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    height: 36px;
+    background: #13141f;
+    border-bottom: 1px solid #2a2b3d;
+    font-size: 12px;
+    color: #6870a0;
+    flex-shrink: 0;
+  }
+
+  .preview-label { display: flex; align-items: center; gap: 7px; }
+
+  .pulse {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #50fa7b;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: .3; }
+  }
+
+  #preview-frame {
+    flex: 1;
+    border: none;
+    background: #fff;
+    width: 100%;
+    display: block;
+  }
+
+  /* ── Status bar ── */
+  #statusbar {
+    height: 24px;
+    background: #13141f;
+    border-top: 1px solid #2a2b3d;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 18px;
+    font-size: 11px;
+    color: #4a5270;
+    flex-shrink: 0;
+  }
+
+  #save-status { margin-left: auto; }
+
+  /* ── Download modal ── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(2px);
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal-box {
+    background: #1e1f2e;
+    border: 1px solid #2a2b3d;
+    border-radius: 12px;
+    padding: 24px;
+    min-width: 300px;
+    max-width: 380px;
+    width: 90%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 24px 64px rgba(0,0,0,.5);
+  }
+
+  .modal-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #f8f8f2;
+    margin-bottom: 6px;
+  }
+
+  .modal-subtitle {
+    font-size: 12px;
+    color: #6870a0;
+    margin-top: -6px;
+    margin-bottom: 4px;
+  }
+
+  .dl-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 14px;
+    background: #13141f;
+    border: 1px solid #2a2b3d;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all .15s;
+    font-size: 13px;
+    color: #ccd0e8;
+    gap: 10px;
+  }
+
+  .dl-option:hover { border-color: #bd93f9; color: #f8f8f2; background: #1a1b2a; }
+
+  .dl-option .icon { font-size: 16px; flex-shrink: 0; }
+
+  .dl-option .label-group { flex: 1; }
+  .dl-option .label-name { font-size: 13px; }
+  .dl-option .label-desc { font-size: 11px; color: #6870a0; margin-top: 1px; }
+
+  .badge {
+    font-size: 11px;
+    color: #8890a8;
+    background: #2a2b3d;
+    border-radius: 5px;
+    padding: 2px 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .badge.zip { color: #bd93f9; background: rgba(189,147,249,.12); }
+  .badge.html { color: #ff79c6; background: rgba(255,121,198,.12); }
+  .badge.css  { color: #8be9fd; background: rgba(139,233,253,.12); }
+  .badge.js   { color: #f1fa8c; background: rgba(241,250,140,.12); }
+
+  .modal-close {
+    position: absolute;
+    top: 16px; right: 16px;
+    background: none;
+    border: none;
+    color: #6870a0;
+    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+    padding: 4px;
+    border-radius: 4px;
+    transition: color .15s;
+  }
+
+  .modal-close:hover { color: #f8f8f2; }
+  .modal-box { position: relative; }
+
+  /* ── Scrollbar styling ── */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: #1e1f2e; }
+  ::-webkit-scrollbar-thumb { background: #2a2b3d; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3a3b50; }
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div id="topbar">
+  <div class="logo">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#bd93f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="16 18 22 12 16 6"></polyline>
+      <polyline points="8 6 2 12 8 18"></polyline>
+    </svg>
+    DevPad
+  </div>
+  <div class="tabs">
+    <div class="tab active" data-file="html"><span class="tab-dot dot-html"></span>index.html</div>
+    <div class="tab" data-file="css"><span class="tab-dot dot-css"></span>style.css</div>
+    <div class="tab" data-file="js"><span class="tab-dot dot-js"></span>script.js</div>
+  </div>
+  <div class="topbar-right">
+    <button class="toolbar-btn run" id="run-btn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="#50fa7b"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+      Run
+    </button>
+    <button class="toolbar-btn dl" id="dl-btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8be9fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      Download
+    </button>
+  </div>
+</div>
+
+<!-- Main area -->
+<div id="main">
+  <div id="editor-panel">
+    <div class="editor-wrap active" id="wrap-html"></div>
+    <div class="editor-wrap" id="wrap-css"></div>
+    <div class="editor-wrap" id="wrap-js"></div>
+  </div>
+  <div id="resizer"></div>
+  <div id="preview-panel">
+    <div id="preview-header">
+      <div class="preview-label">
+        <div class="pulse"></div>
+        Preview
+      </div>
+      <span id="preview-time">—</span>
+    </div>
+    <iframe id="preview-frame" sandbox="allow-scripts allow-modals"></iframe>
+  </div>
+</div>
+
+<!-- Status bar -->
+<div id="statusbar">
+  <span id="cursor-pos">Ln 1, Col 1</span>
+  <span id="file-info">HTML · UTF-8</span>
+  <span id="save-status"></span>
+</div>
+
+<!-- Download modal -->
+<div class="modal-overlay" id="dl-modal">
+  <div class="modal-box">
+    <button class="modal-close" id="dl-close">&#215;</button>
+    <div class="modal-title">Download Project</div>
+    <div class="modal-subtitle">Choose how to export your work</div>
+
+    <div class="dl-option" id="dl-zip">
+      <span class="icon">🗜</span>
+      <div class="label-group">
+        <div class="label-name">ZIP archive</div>
+        <div class="label-desc">3 separate files in a .zip folder</div>
+      </div>
+      <span class="badge zip">.zip</span>
+    </div>
+
+    <div class="dl-option" id="dl-bundle">
+      <span class="icon">📄</span>
+      <div class="label-group">
+        <div class="label-name">Single HTML file</div>
+        <div class="label-desc">CSS &amp; JS inlined — open anywhere</div>
+      </div>
+      <span class="badge html">.html</span>
+    </div>
+
+    <div class="dl-option" id="dl-html-only">
+      <span class="icon">🌐</span>
+      <div class="label-group">
+        <div class="label-name">index.html only</div>
+        <div class="label-desc">Just the HTML file</div>
+      </div>
+      <span class="badge html">.html</span>
+    </div>
+
+    <div class="dl-option" id="dl-css-only">
+      <span class="icon">🎨</span>
+      <div class="label-group">
+        <div class="label-name">style.css only</div>
+        <div class="label-desc">Just the CSS file</div>
+      </div>
+      <span class="badge css">.css</span>
+    </div>
+
+    <div class="dl-option" id="dl-js-only">
+      <span class="icon">⚙️</span>
+      <div class="label-group">
+        <div class="label-name">script.js only</div>
+        <div class="label-desc">Just the JavaScript file</div>
+      </div>
+      <span class="badge js">.js</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Default starter code ──────────────────────────────────────────────────────
+
+const DEFAULT = {
+  html: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Project</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Hello, World! 👋</h1>
+    <p>Edit the HTML, CSS, and JS tabs to get started.</p>
+    <button id="btn">Click me</button>
+    <p id="output"></p>
+  </div>
+  <script src="script.js"><\/script>
+</body>
+</html>`,
+
+  css: `* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.container {
+  background: white;
+  padding: 40px;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  text-align: center;
+  max-width: 420px;
+  width: 90%;
+}
+
+h1 {
+  font-size: 2rem;
+  color: #333;
+  margin-bottom: 12px;
+}
+
+p {
+  color: #666;
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+button {
+  background: #667eea;
+  color: white;
+  border: none;
+  padding: 12px 28px;
+  border-radius: 8px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(102,126,234,0.4);
+}
+
+#output {
+  margin-top: 16px;
+  font-weight: 600;
+  color: #667eea;
+}`,
+
+  js: `const btn = document.getElementById('btn');
+const output = document.getElementById('output');
+let count = 0;
+
+btn.addEventListener('click', () => {
+  count++;
+  output.textContent = \`Button clicked \${count} time\${count === 1 ? '' : 's'}!\`;
+});`
+};
+
+// ── Set up CodeMirror editors ─────────────────────────────────────────────────
+
+const FILE_META = {
+  html: { mode: 'htmlmixed', lang: 'HTML',       name: 'index.html' },
+  css:  { mode: 'css',       lang: 'CSS',        name: 'style.css'  },
+  js:   { mode: 'javascript',lang: 'JavaScript', name: 'script.js'  },
+};
+
+const editors = {};
+let activeFile = 'html';
+
+Object.entries(FILE_META).forEach(([key, meta]) => {
+  const wrap = document.getElementById(`wrap-${key}`);
+  const ta = document.createElement('textarea');
+  wrap.appendChild(ta);
+  ta.value = DEFAULT[key];
+
+  const cm = CodeMirror.fromTextArea(ta, {
+    mode: meta.mode,
+    theme: 'dracula',
+    lineNumbers: true,
+    indentUnit: 2,
+    tabSize: 2,
+    indentWithTabs: false,
+    autofocus: key === 'html',
+    lineWrapping: false,
+    extraKeys: {
+      'Tab':       cm => cm.execCommand('indentMore'),
+      'Shift-Tab': cm => cm.execCommand('indentLess'),
+      'Ctrl-Enter': runPreview,
+      'Cmd-Enter':  runPreview,
+    }
+  });
+
+  const el = wrap.querySelector('.CodeMirror');
+  if (el) { el.style.height = '100%'; el.style.width = '100%'; }
+
+  cm.on('cursorActivity', () => updateStatus(cm));
+  cm.on('change', scheduleRun);
+  editors[key] = cm;
+});
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const f = tab.dataset.file;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelectorAll('.editor-wrap').forEach(w => w.classList.remove('active'));
+    document.getElementById(`wrap-${f}`).classList.add('active');
+    activeFile = f;
+    editors[f].refresh();
+    editors[f].focus();
+    updateStatus(editors[f]);
+    document.getElementById('file-info').textContent =
+      `${FILE_META[f].lang} · UTF-8`;
+  });
+});
+
+function updateStatus(cm) {
+  const c = cm.getCursor();
+  document.getElementById('cursor-pos').textContent =
+    `Ln ${c.line + 1}, Col ${c.ch + 1}`;
+}
+
+// ── Preview ───────────────────────────────────────────────────────────────────
+
+let runTimer;
+
+function scheduleRun() {
+  clearTimeout(runTimer);
+  setSaveStatus('unsaved');
+  runTimer = setTimeout(runPreview, 900);
+}
+
+function runPreview() {
+  clearTimeout(runTimer);
+  const html = editors.html.getValue();
+  const css  = editors.css.getValue();
+  const js   = editors.js.getValue();
+
+  // Inline CSS and JS into the HTML
+  let out = html
+    .replace(/<link[^>]+href=["']style\.css["'][^>]*>/gi, `<style>\n${css}\n</style>`)
+    .replace(/<script[^>]+src=["']script\.js["'][^>]*><\/script>/gi,
+             `<script>\n${js}\n<\/script>`);
+
+  document.getElementById('preview-frame').srcdoc = out;
+  document.getElementById('preview-time').textContent =
+    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  setSaveStatus('saved');
+}
+
+function setSaveStatus(state) {
+  const el = document.getElementById('save-status');
+  if (state === 'saved') {
+    el.textContent = '✓ up to date';
+    el.style.color = '#50fa7b';
+  } else {
+    el.textContent = '● unsaved';
+    el.style.color = '#ff79c6';
+  }
+}
+
+document.getElementById('run-btn').addEventListener('click', runPreview);
+
+// Initial render
+runPreview();
+
+// ── Resizer ───────────────────────────────────────────────────────────────────
+
+const resizer     = document.getElementById('resizer');
+const editorPanel = document.getElementById('editor-panel');
+const mainEl      = document.getElementById('main');
+let isResizing    = false;
+
+resizer.addEventListener('mousedown', () => {
+  isResizing = true;
+  resizer.classList.add('dragging');
+  document.body.style.cursor     = 'col-resize';
+  document.body.style.userSelect = 'none';
+});
+
+document.addEventListener('mousemove', e => {
+  if (!isResizing) return;
+  const rect = mainEl.getBoundingClientRect();
+  let pct = (e.clientX - rect.left) / rect.width * 100;
+  pct = Math.max(20, Math.min(80, pct));
+  editorPanel.style.width = pct + '%';
+});
+
+document.addEventListener('mouseup', () => {
+  if (!isResizing) return;
+  isResizing = false;
+  resizer.classList.remove('dragging');
+  document.body.style.cursor     = '';
+  document.body.style.userSelect = '';
+  editors[activeFile].refresh();
+});
+
+// ── Download modal ────────────────────────────────────────────────────────────
+
+const modal = document.getElementById('dl-modal');
+
+document.getElementById('dl-btn').addEventListener('click', () => modal.classList.add('open'));
+document.getElementById('dl-close').addEventListener('click', () => modal.classList.remove('open'));
+modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+function download(filename, content, type = 'text/plain') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+  modal.classList.remove('open');
+}
+
+document.getElementById('dl-html-only').addEventListener('click', () =>
+  download('index.html', editors.html.getValue(), 'text/html'));
+
+document.getElementById('dl-css-only').addEventListener('click', () =>
+  download('style.css', editors.css.getValue(), 'text/css'));
+
+document.getElementById('dl-js-only').addEventListener('click', () =>
+  download('script.js', editors.js.getValue(), 'text/javascript'));
+
+document.getElementById('dl-bundle').addEventListener('click', () => {
+  const html = editors.html.getValue();
+  const css  = editors.css.getValue();
+  const js   = editors.js.getValue();
+
+  const out = html
+    .replace(/<link[^>]+href=["']style\.css["'][^>]*>/gi, `<style>\n${css}\n</style>`)
+    .replace(/<script[^>]+src=["']script\.js["'][^>]*><\/script>/gi,
+             `<script>\n${js}\n<\/script>`);
+
+  download('index.html', out, 'text/html');
+});
+
+document.getElementById('dl-zip').addEventListener('click', async () => {
+  if (typeof JSZip === 'undefined') {
+    alert('JSZip is still loading — please try again in a moment.');
+    return;
+  }
+  const zip = new JSZip();
+  zip.file('index.html', editors.html.getValue());
+  zip.file('style.css',  editors.css.getValue());
+  zip.file('script.js',  editors.js.getValue());
+
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'devpad-project.zip';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+  modal.classList.remove('open');
+});
+</script>
+</body>
+</html>

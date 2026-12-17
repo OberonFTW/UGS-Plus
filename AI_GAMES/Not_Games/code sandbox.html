@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeSandbox Cloaker & Embed Generator</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            },
+            darkbg: '#090d16',
+            darkpanel: '#111827',
+            darkcard: '#1f2937',
+            darkborder: '#374151'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+
+    .glow-effect {
+      box-shadow: 0 0 25px -5px rgba(99, 102, 241, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-darkbg text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Popup Blocked Modal -->
+  <div id="popup-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-darkcard border border-rose-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3 text-rose-400">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/10 flex items-center justify-center border border-rose-500/20 shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white">Popup Blocked by Browser</h3>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Your browser blocked the <code class="bg-slate-900 px-1.5 py-0.5 rounded text-rose-300 font-mono">about:blank</code> tab from opening automatically. Please allow popups for this site, or use the direct manual link below.
+      </p>
+      <div class="p-3 bg-slate-900/80 border border-slate-700/60 rounded-xl space-y-2">
+        <p class="text-[11px] text-slate-400 font-medium">Alternative Manual Action:</p>
+        <a id="popup-fallback-link" href="#" target="_blank" class="block w-full text-center py-2 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-lg text-xs transition shadow">
+          Click Here to Open Window Directly
+        </a>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button onclick="closePopupModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-lg text-xs transition">
+          Close Window
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="border-b border-darkborder bg-darkpanel/90 backdrop-blur sticky top-0 z-40 px-4 lg:px-8 py-3.5 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 via-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-brand-500/20">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-lg leading-none tracking-tight text-white">CodeSandbox Cloaker</h1>
+          <span class="text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full uppercase tracking-wider">Active</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">about:blank Masking & Embed Generator</p>
+      </div>
+    </div>
+
+    <!-- Header Quick Action -->
+    <button id="btn-header-launch" onclick="launchAboutBlankWindow()" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold rounded-xl text-sm shadow-lg shadow-emerald-900/30 transition-all transform active:scale-95">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+      </svg>
+      <span>Launch in about:blank</span>
+    </button>
+  </header>
+
+  <!-- Main Grid Layout -->
+  <main class="flex-1 max-w-[1750px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT COLUMN: Input, Presets, Masking & Display Settings -->
+    <aside class="lg:col-span-5 xl:col-span-4 flex flex-col gap-6">
+      
+      <!-- Panel Wrapper -->
+      <div class="bg-darkpanel border border-darkborder rounded-2xl p-5 shadow-xl space-y-6">
+        
+        <!-- SECTION 1: Sandbox URL / ID Input -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <h2 class="font-bold text-sm uppercase tracking-wider text-slate-200 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+              1. Sandbox URL or ID
+            </h2>
+            <span class="text-[11px] text-brand-400 font-mono" id="parsed-id-badge">ID: react-new</span>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-medium text-slate-300">Paste Full URL or Enter Slug / ID</label>
+            <div class="relative">
+              <input 
+                type="text" 
+                id="sandbox-input" 
+                placeholder="e.g. https://codesandbox.io/s/react-new or react-new"
+                value="react-new"
+                oninput="handleInputUpdate()"
+                class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition pr-10"
+              />
+              <button onclick="clearInput()" class="absolute right-3 top-2.5 text-slate-400 hover:text-white" title="Clear input">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-normal">
+              Accepts URLs like <code class="text-slate-300 font-mono">codesandbox.io/s/slug</code> or direct IDs.
+            </p>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="space-y-1.5 pt-1">
+            <label class="block text-xs font-medium text-slate-300">Quick Template Presets:</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button onclick="selectPreset('react-new')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 rounded-lg text-xs text-slate-200 font-medium transition text-left flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> React
+              </button>
+              <button onclick="selectPreset('vue-3')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 rounded-lg text-xs text-slate-200 font-medium transition text-left flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Vue 3
+              </button>
+              <button onclick="selectPreset('svelte-new')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 rounded-lg text-xs text-slate-200 font-medium transition text-left flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span> Svelte
+              </button>
+              <button onclick="selectPreset('vanilla')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 rounded-lg text-xs text-slate-200 font-medium transition text-left flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-yellow-400"></span> Vanilla
+              </button>
+              <button onclick="selectPreset('nextjs')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 rounded-lg text-xs text-slate-200 font-medium transition text-left flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-100"></span> Next.js
+              </button>
+              <button onclick="selectPreset('node')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 rounded-lg text-xs text-slate-200 font-medium transition text-left flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> Node.js
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 2: Tab Masking Options -->
+        <div class="space-y-3 border-t border-slate-800 pt-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h2 class="font-bold text-sm uppercase tracking-wider text-slate-200 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+              2. Tab Cloaking & Masking
+            </h2>
+          </div>
+
+          <!-- Page Title -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Cloaked Page Title</label>
+            <input 
+              type="text" 
+              id="mask-title-input" 
+              value="Google Drive" 
+              oninput="handleInputUpdate()"
+              class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+            />
+          </div>
+
+          <!-- Favicon Selector -->
+          <div class="space-y-2">
+            <label class="block text-xs font-medium text-slate-300">Favicon Preset</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button onclick="applyFaviconPreset('drive')" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl flex flex-col items-center gap-1 transition group">
+                <img src="https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png" class="w-5 h-5 object-contain" alt="Drive" />
+                <span class="text-[10px] text-slate-400 group-hover:text-white">Drive</span>
+              </button>
+              <button onclick="applyFaviconPreset('canvas')" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl flex flex-col items-center gap-1 transition group">
+                <img src="https://du11hjcvx0uqb.cloudfront.net/dist/images/favicon-e10d657a73.ico" class="w-5 h-5 object-contain" alt="Canvas" />
+                <span class="text-[10px] text-slate-400 group-hover:text-white">Canvas</span>
+              </button>
+              <button onclick="applyFaviconPreset('docs')" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl flex flex-col items-center gap-1 transition group">
+                <img src="https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico" class="w-5 h-5 object-contain" alt="Docs" />
+                <span class="text-[10px] text-slate-400 group-hover:text-white">Docs</span>
+              </button>
+              <button onclick="applyFaviconPreset('clever')" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl flex flex-col items-center gap-1 transition group">
+                <img src="https://assets.clever.com/assets/favicon.ico" class="w-5 h-5 object-contain" alt="Clever" />
+                <span class="text-[10px] text-slate-400 group-hover:text-white">Clever</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Favicon Image URL</label>
+            <input 
+              type="text" 
+              id="mask-favicon-input" 
+              value="https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png" 
+              oninput="handleInputUpdate()"
+              class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-xl px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-brand-500 outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- SECTION 3: Embed Display Options -->
+        <div class="space-y-3 border-t border-slate-800 pt-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h2 class="font-bold text-sm uppercase tracking-wider text-slate-200 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+              3. Embed Display Settings
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <!-- Theme -->
+            <div class="space-y-1">
+              <label class="block text-xs font-medium text-slate-300">Editor Theme</label>
+              <select id="cfg-theme" onchange="handleInputUpdate()" class="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-xl p-2 text-xs outline-none">
+                <option value="dark" selected>Dark</option>
+                <option value="light">Light</option>
+              </select>
+            </div>
+
+            <!-- View Mode -->
+            <div class="space-y-1">
+              <label class="block text-xs font-medium text-slate-300">View Layout</label>
+              <select id="cfg-view" onchange="handleInputUpdate()" class="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-xl p-2 text-xs outline-none">
+                <option value="split" selected>Split (Editor + Preview)</option>
+                <option value="preview">Preview Only</option>
+                <option value="editor">Editor Only</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Font Size -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label class="font-medium text-slate-300">Font Size</label>
+              <span id="cfg-fontsize-val" class="font-mono text-brand-400">14px</span>
+            </div>
+            <input type="range" id="cfg-fontsize" min="10" max="22" value="14" oninput="document.getElementById('cfg-fontsize-val').textContent = this.value + 'px'; handleInputUpdate();" class="w-full h-1.5 bg-slate-900 rounded-lg appearance-none cursor-pointer accent-brand-500" />
+          </div>
+
+          <!-- Checkboxes -->
+          <div class="space-y-2 pt-1">
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="cfg-hidenavigation" checked onchange="handleInputUpdate()" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-brand-600 focus:ring-brand-500" />
+              <span class="text-xs text-slate-300">Hide Navigation Bar</span>
+            </label>
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="cfg-hidedevtools" checked onchange="handleInputUpdate()" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-brand-600 focus:ring-brand-500" />
+              <span class="text-xs text-slate-300">Hide DevTools Console</span>
+            </label>
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="cfg-autoresize" checked onchange="handleInputUpdate()" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-brand-600 focus:ring-brand-500" />
+              <span class="text-xs text-slate-300">Enable Auto-resize Height</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- SECTION 4: Action Controls -->
+        <div class="space-y-2.5 border-t border-slate-800 pt-4">
+          <button id="btn-action-launch" onclick="launchAboutBlankWindow()" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl text-xs uppercase tracking-wider shadow-lg shadow-emerald-900/30 transition-all flex items-center justify-center gap-2 transform active:scale-98">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            Launch in about:blank Window
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-action-copy" onclick="copyEmbedCode()" class="py-2.5 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+              Copy Embed Code
+            </button>
+            <button id="btn-action-download" onclick="downloadHtmlFile()" class="py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Download .html
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- RIGHT COLUMN: Interactive Stage & Code Generator View -->
+    <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+      
+      <!-- Mode Selection Tabs -->
+      <div class="bg-darkpanel border border-darkborder rounded-2xl p-2 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+        
+        <!-- Rendering Mode Buttons -->
+        <div class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 p-1 rounded-xl">
+          <button id="btn-mode-aboutblank" onclick="setRenderMode('aboutBlankIframe')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow transition">
+            Mode 1: about:blank Iframe
+          </button>
+          <button id="btn-mode-direct" onclick="setRenderMode('directIframe')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition">
+            Mode 2: Direct CSB Iframe
+          </button>
+        </div>
+
+        <!-- Controls: Viewport + Refresh + Fullscreen -->
+        <div class="flex items-center gap-2">
+          
+          <!-- Viewport Switcher -->
+          <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 p-1 rounded-lg text-xs">
+            <button id="vp-desktop" onclick="setViewport('desktop')" class="p-1.5 rounded text-brand-400 bg-slate-800" title="Desktop View (100%)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            </button>
+            <button id="vp-tablet" onclick="setViewport('tablet')" class="p-1.5 rounded text-slate-400 hover:text-slate-200" title="Tablet View (768px)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            </button>
+            <button id="vp-mobile" onclick="setViewport('mobile')" class="p-1.5 rounded text-slate-400 hover:text-slate-200" title="Mobile View (375px)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            </button>
+          </div>
+
+          <!-- Refresh -->
+          <button onclick="refreshPreviewFrame()" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg text-slate-300 transition" title="Reload Frame">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+
+          <!-- Toggle Fullscreen Stage -->
+          <button onclick="toggleStageFullscreen()" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg text-slate-300 transition" title="Toggle Fullscreen">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Stage / Viewport Container -->
+      <div id="stage-container" class="flex-1 bg-darkbg border border-darkborder rounded-2xl overflow-hidden relative flex flex-col items-center justify-center p-2 min-h-[520px] shadow-2xl">
+        
+        <!-- Viewport Box -->
+        <div id="viewport-box" class="w-full h-full min-h-[500px] transition-all duration-300 relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950 flex flex-col">
+          
+          <!-- Browser Frame Header -->
+          <div class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-rose-500/80 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-500/80 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500/80 inline-block"></span>
+            </div>
+
+            <!-- Simulated Address Bar -->
+            <div class="flex-1 max-w-xl mx-4 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1 text-xs font-mono text-slate-400 flex items-center gap-2 overflow-hidden truncate">
+              <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              <span id="preview-url-display" class="truncate">about:blank</span>
+            </div>
+
+            <span id="preview-mode-tag" class="text-[10px] font-semibold bg-brand-500/20 text-brand-300 border border-brand-500/30 px-2 py-0.5 rounded shrink-0">
+              about:blank Cloaked
+            </span>
+          </div>
+
+          <!-- Dynamic Live Frame Host -->
+          <div id="iframe-host" class="w-full flex-1 bg-slate-950 relative">
+            <!-- Rendered by JS -->
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Generated Code Output Panel -->
+      <div class="bg-darkpanel border border-darkborder rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-brand-500"></span>
+            <h3 class="font-bold text-xs uppercase tracking-wider text-slate-200">Generated Code Snippet</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="copyEmbedCode()" class="px-2.5 py-1 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-xs font-medium transition shadow flex items-center gap-1">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+              Copy
+            </button>
+            <button onclick="downloadHtmlFile()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium transition flex items-center gap-1">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Download
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 overflow-x-auto max-h-48 font-mono text-xs text-slate-300 leading-relaxed selection:bg-brand-500 selection:text-white">
+          <pre><code id="code-snippet-display"></code></pre>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-darkborder bg-darkpanel/50 py-3.5 px-6 text-center text-xs text-slate-400 mt-auto">
+    CodeSandbox Cloaker & Embed Generator &bull; Clean, safe, and customizable cloaking workspace.
+  </footer>
+
+  <!-- Application Logic -->
+  <script>
+    // App State Configuration
+    const appState = {
+      rawInput: 'react-new',
+      sandboxId: 'react-new',
+      maskTitle: 'Google Drive',
+      maskFavicon: 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png',
+      theme: 'dark',
+      view: 'split',
+      fontSize: 14,
+      hideNavigation: true,
+      hideDevTools: true,
+      autoResize: true,
+      
+      // Render mode: 'aboutBlankIframe' | 'directIframe'
+      renderMode: 'aboutBlankIframe',
+      viewport: 'desktop'
+    };
+
+    // Helper: Parse CodeSandbox ID from URLs or raw input
+    function parseSandboxId(input) {
+      if (!input || !input.trim()) return 'react-new';
+      let str = input.trim();
+
+      try {
+        if (str.includes('codesandbox.io')) {
+          // Remove query params and hashes
+          str = str.split('?')[0].split('#')[0];
+          const parts = str.split('/').filter(Boolean);
+          
+          // Pattern matches: /s/id, /embed/id, /p/sandbox/id, /p/dev-containers/id
+          const sIndex = parts.indexOf('s');
+          if (sIndex !== -1 && parts[sIndex + 1]) return parts[sIndex + 1];
+
+          const embedIndex = parts.indexOf('embed');
+          if (embedIndex !== -1 && parts[embedIndex + 1]) return parts[embedIndex + 1];
+
+          const sandboxIndex = parts.indexOf('sandbox');
+          if (sandboxIndex !== -1 && parts[sandboxIndex + 1]) return parts[sandboxIndex + 1];
+
+          // Fallback to last segment
+          return parts[parts.length - 1] || 'react-new';
+        }
+      } catch (err) {
+        console.error('URL Parsing error:', err);
+      }
+
+      // Return direct string if not a full URL
+      return str.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    }
+
+    // Helper: Build the exact CodeSandbox Embed URL
+    function buildEmbedUrl() {
+      const id = encodeURIComponent(appState.sandboxId);
+      const params = new URLSearchParams();
+
+      params.append('fontsize', appState.fontSize);
+      params.append('theme', appState.theme);
+      params.append('view', appState.view);
+
+      if (appState.hideNavigation) params.append('hidenavigation', '1');
+      if (appState.hideDevTools) params.append('hidedevtools', '1');
+      if (appState.autoResize) params.append('autoresize', '1');
+
+      return `https://codesandbox.io/embed/${id}?${params.toString()}`;
+    }
+
+    // Toast Notification Banner
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      const isSuccess = type === 'success';
+      const borderCol = isSuccess ? 'border-emerald-500/50' : 'border-rose-500/50';
+      const iconCol = isSuccess ? 'text-emerald-400' : 'text-rose-400';
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-900 border ${borderCol} text-slate-100 shadow-2xl transition-all duration-300 transform translate-y-2 opacity-0 text-xs font-semibold`;
+      toast.innerHTML = `
+        <svg class="w-4 h-4 ${iconCol} shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${isSuccess ? 'M5 13l4 4L19 7' : 'M6 18L18 6M6 6l12 12'}" />
+        </svg>
+        <span>${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    // Input Update Handler
+    function handleInputUpdate() {
+      const inputVal = document.getElementById('sandbox-input').value;
+      appState.rawInput = inputVal;
+      appState.sandboxId = parseSandboxId(inputVal);
+
+      appState.maskTitle = document.getElementById('mask-title-input').value || 'Google Drive';
+      appState.maskFavicon = document.getElementById('mask-favicon-input').value || '';
+      appState.theme = document.getElementById('cfg-theme').value;
+      appState.view = document.getElementById('cfg-view').value;
+      appState.fontSize = document.getElementById('cfg-fontsize').value;
+      appState.hideNavigation = document.getElementById('cfg-hidenavigation').checked;
+      appState.hideDevTools = document.getElementById('cfg-hidedevtools').checked;
+      appState.autoResize = document.getElementById('cfg-autoresize').checked;
+
+      // Update ID Badge
+      document.getElementById('parsed-id-badge').textContent = `ID: ${appState.sandboxId}`;
+
+      renderPreviewFrame();
+      updateCodeSnippet();
+    }
+
+    // Clear Input
+    function clearInput() {
+      document.getElementById('sandbox-input').value = '';
+      handleInputUpdate();
+    }
+
+    // Quick Presets Selector
+    function selectPreset(presetId) {
+      document.getElementById('sandbox-input').value = presetId;
+      handleInputUpdate();
+      showToast(`Selected preset: ${presetId}`);
+    }
+
+    // Favicon Preset Picker
+    function applyFaviconPreset(type) {
+      const presets = {
+        'drive': { title: 'Google Drive', icon: 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png' },
+        'canvas': { title: 'Dashboard', icon: 'https://du11hjcvx0uqb.cloudfront.net/dist/images/favicon-e10d657a73.ico' },
+        'docs': { title: 'Google Docs', icon: 'https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico' },
+        'clever': { title: 'Clever | Portal', icon: 'https://assets.clever.com/assets/favicon.ico' }
+      };
+
+      if (presets[type]) {
+        document.getElementById('mask-title-input').value = presets[type].title;
+        document.getElementById('mask-favicon-input').value = presets[type].icon;
+        handleInputUpdate();
+        showToast(`Applied ${presets[type].title} cloaking mask`);
+      }
+    }
+
+    // Set Render Mode (about:blank iframe vs Direct iframe)
+    function setRenderMode(mode) {
+      appState.renderMode = mode;
+      
+      const btnBlank = document.getElementById('btn-mode-aboutblank');
+      const btnDirect = document.getElementById('btn-mode-direct');
+      const modeTag = document.getElementById('preview-mode-tag');
+      const urlDisplay = document.getElementById('preview-url-display');
+
+      if (mode === 'aboutBlankIframe') {
+        btnBlank.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow transition';
+        btnDirect.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+        modeTag.textContent = 'about:blank Cloaked';
+        urlDisplay.textContent = 'about:blank';
+      } else {
+        btnDirect.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow transition';
+        btnBlank.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+        modeTag.textContent = 'Direct CSB Iframe';
+        urlDisplay.textContent = buildEmbedUrl();
+      }
+
+      renderPreviewFrame();
+      updateCodeSnippet();
+    }
+
+    // Set Viewport Sizing
+    function setViewport(size) {
+      appState.viewport = size;
+      const box = document.getElementById('viewport-box');
+      const vpDesktop = document.getElementById('vp-desktop');
+      const vpTablet = document.getElementById('vp-tablet');
+      const vpMobile = document.getElementById('vp-mobile');
+
+      [vpDesktop, vpTablet, vpMobile].forEach(btn => btn.className = 'p-1.5 rounded text-slate-400 hover:text-slate-200');
+
+      if (size === 'desktop') {
+        box.style.width = '100%';
+        vpDesktop.className = 'p-1.5 rounded text-brand-400 bg-slate-800';
+      } else if (size === 'tablet') {
+        box.style.width = '768px';
+        vpTablet.className = 'p-1.5 rounded text-brand-400 bg-slate-800';
+      } else if (size === 'mobile') {
+        box.style.width = '375px';
+        vpMobile.className = 'p-1.5 rounded text-brand-400 bg-slate-800';
+      }
+    }
+
+    // Render Preview Frame dynamically
+    function renderPreviewFrame() {
+      const host = document.getElementById('iframe-host');
+      const embedUrl = buildEmbedUrl();
+
+      host.innerHTML = '';
+
+      if (appState.renderMode === 'aboutBlankIframe') {
+        // Create about:blank iframe
+        const frame = document.createElement('iframe');
+        frame.src = 'about:blank';
+        frame.className = 'w-full h-full border-0 absolute inset-0';
+        frame.id = 'live-preview-iframe';
+        host.appendChild(frame);
+
+        setTimeout(() => {
+          try {
+            const frameDoc = frame.contentWindow.document || frame.contentDocument;
+            frameDoc.open();
+            frameDoc.write(`
+              <!DOCTYPE html>
+              <html>
+              <head>
+                <meta charset="UTF-8">
+                <style>
+                  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+                  iframe { width: 100%; height: 100%; border: 0; display: block; }
+                </style>
+              </head>
+              <body>
+                <iframe 
+                  src="${embedUrl}" 
+                  allow="accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking" 
+                  sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts">
+                </iframe>
+              </body>
+              </html>
+            `);
+            frameDoc.close();
+          } catch (err) {
+            console.error('Error writing to about:blank frame:', err);
+          }
+        }, 50);
+
+      } else {
+        // Direct CodeSandbox iframe
+        const frame = document.createElement('iframe');
+        frame.src = embedUrl;
+        frame.className = 'w-full h-full border-0 absolute inset-0';
+        frame.allow = 'accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking';
+        frame.sandbox = 'allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts';
+        host.appendChild(frame);
+      }
+    }
+
+    // Refresh Preview Frame
+    function refreshPreviewFrame() {
+      renderPreviewFrame();
+      showToast('Preview frame refreshed');
+    }
+
+    // Stage Fullscreen Toggle
+    function toggleStageFullscreen() {
+      const stage = document.getElementById('stage-container');
+      if (!document.fullscreenElement) {
+        if (stage.requestFullscreen) stage.requestFullscreen();
+        else if (stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen();
+      }
+    }
+
+    // ACTION BUTTON 1: Launch in about:blank Window
+    function launchAboutBlankWindow() {
+      const win = window.open('about:blank', '_blank');
+      
+      const embedUrl = buildEmbedUrl();
+      const title = appState.maskTitle || 'Google Drive';
+      const icon = appState.maskFavicon || '';
+
+      if (!win) {
+        // Popup blocked! Show custom fallback modal
+        const fallbackLink = document.getElementById('popup-fallback-link');
+        
+        // Generate blob URL for direct link fallback
+        const htmlPayload = generateStandaloneHtml();
+        const blob = new Blob([htmlPayload], { type: 'text/html' });
+        const blobUrl = URL.createObjectURL(blob);
+        
+        fallbackLink.href = blobUrl;
+        document.getElementById('popup-modal').classList.remove('hidden');
+        showToast('Popup was blocked by your browser!', 'error');
+        return;
+      }
+
+      const htmlContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="UTF-8">
+          <title>${escapeHtml(title)}</title>
+          <link rel="icon" type="image/x-icon" href="${escapeHtml(icon)}">
+          <style>
+            html, body {
+              margin: 0;
+              padding: 0;
+              width: 100%;
+              height: 100%;
+              overflow: hidden;
+              background-color: #000;
+            }
+            iframe {
+              width: 100%;
+              height: 100%;
+              border: 0;
+              display: block;
+            }
+          </style>
+        </head>
+        <body>
+          <iframe 
+            src="${embedUrl}" 
+            allow="accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking" 
+            sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts">
+          </iframe>
+        </body>
+        </html>
+      `;
+
+      win.document.open();
+      win.document.write(htmlContent);
+      win.document.close();
+
+      showToast('Successfully opened about:blank window!');
+    }
+
+    function closePopupModal() {
+      document.getElementById('popup-modal').classList.add('hidden');
+    }
+
+    // Generate Standalone HTML Document
+    function generateStandaloneHtml() {
+      const embedUrl = buildEmbedUrl();
+      const title = appState.maskTitle || 'Google Drive';
+      const icon = appState.maskFavicon || '';
+
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(title)}</title>
+  <link rel="icon" type="image/x-icon" href="${escapeHtml(icon)}">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <script>
+    // Open cloaked about:blank on launch if standalone
+    (function launchCloaked() {
+      if (window.name !== 'cloaked_window') {
+        const win = window.open('about:blank', '_blank');
+        if (win) {
+          const doc = win.document;
+          doc.open();
+          doc.write(\`
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="UTF-8">
+              <title>${escapeHtml(title)}</title>
+              <link rel="icon" type="image/x-icon" href="${escapeHtml(icon)}">
+              <style>
+                html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+                iframe { width: 100%; height: 100%; border: 0; display: block; }
+              </style>
+            </head>
+            <body>
+              <iframe src="${embedUrl}" allow="accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking" sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"></iframe>
+            </body>
+            </html>
+          \`);
+          doc.close();
+          window.close();
+        }
+      }
+    })();
+  <\/script>
+
+  <!-- Fallback direct embed -->
+  <iframe src="${embedUrl}" allow="accelerometer; ambient-light-sensor; camera; encrypted-media; geolocation; gyroscope; hid; microphone; midi; payment; usb; vr; xr-spatial-tracking" sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"></iframe>
+
+</body>
+</html>`;
+    }
+
+    // Update Code Snippet Box
+    function updateCodeSnippet() {
+      const codeDisplay = document.getElementById('code-snippet-display');
+      codeDisplay.textContent = generateStandaloneHtml();
+    }
+
+    // ACTION BUTTON 4: Copy Embed Code
+    function copyEmbedCode() {
+      const codeText = generateStandaloneHtml();
+
+      // Fallback copy using textarea
+      const textarea = document.createElement('textarea');
+      textarea.value = codeText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+          showToast('Code copied to clipboard!');
+        } else {
+          showToast('Failed to copy code.', 'error');
+        }
+      } catch (err) {
+        showToast('Error copying code.', 'error');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    // ACTION BUTTON 5: Download HTML File
+    function downloadHtmlFile() {
+      const codeText = generateStandaloneHtml();
+      const filename = `${appState.sandboxId.replace(/[^a-z0-9]/gi, '_')}_cloaked.html`;
+
+      const blob = new Blob([codeText], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(`Downloaded ${filename}`);
+    }
+
+    // Ensure all functions are bound globally to window
+    window.launchAboutBlankWindow = launchAboutBlankWindow;
+    window.closePopupModal = closePopupModal;
+    window.handleInputUpdate = handleInputUpdate;
+    window.clearInput = clearInput;
+    window.selectPreset = selectPreset;
+    window.applyFaviconPreset = applyFaviconPreset;
+    window.setRenderMode = setRenderMode;
+    window.setViewport = setViewport;
+    window.refreshPreviewFrame = refreshPreviewFrame;
+    window.toggleStageFullscreen = toggleStageFullscreen;
+    window.copyEmbedCode = copyEmbedCode;
+    window.downloadHtmlFile = downloadHtmlFile;
+
+    // Initialize application on DOM ready
+    document.addEventListener('DOMContentLoaded', () => {
+      handleInputUpdate();
+    });
+  </script>
+</body>
+</html>
