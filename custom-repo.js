@@ -1,12 +1,13 @@
 (function () {
-  // Replace these two values with your GitHub username and repo name
+  // Replace these values with your GitHub username, repository name, and branch
   const GITHUB_USER = "jacknapoleon-a11y";
   const GITHUB_REPO = "game-collection";
   const GITHUB_BRANCH = "main";
 
-  // Uses your Cloudflare Worker's /gh/ proxy automatically so jsDelivr stays unblocked
+  // Primary (jsDelivr) and Fallback (Cloudflare Worker) origins
+  const JSDELIVR_BASE = `https://cdn.jsdelivr.net/gh/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/`;
   const WORKER_ORIGIN = "https://ugs.jack-napoleon-7ec.workers.dev";
-  const BASE_URL = `${WORKER_ORIGIN}/gh/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/`;
+  const WORKER_BASE = `${WORKER_ORIGIN}/gh/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/`;
 
   // All 93 files grouped by folder and subfolder
   const CATEGORIES = [
@@ -154,9 +155,9 @@
   ];
 
   // Safely encode each path segment so spaces, brackets, and parentheses work
-  function buildFileUrl(folder, filename) {
+  function buildFileUrl(base, folder, filename) {
     const fullPath = folder + filename;
-    return BASE_URL + fullPath.split("/").map(encodeURIComponent).join("/");
+    return base + fullPath.split("/").map(encodeURIComponent).join("/");
   }
 
   // Format filename into a clean button label
@@ -168,8 +169,34 @@
       .trim();
   }
 
+  // Try jsDelivr first, automatically fall back to Cloudflare Worker if blocked or down
+  async function fetchWithFallback(folder, filename) {
+    const jsDelivrUrl = buildFileUrl(JSDELIVR_BASE, folder, filename);
+    const workerUrl = buildFileUrl(WORKER_BASE, folder, filename);
+
+    try {
+      const res = await fetch(jsDelivrUrl);
+      if (res.ok) {
+        return {
+          html: await res.text(),
+          baseUrl: JSDELIVR_BASE + folder.split("/").map(encodeURIComponent).join("/"),
+          usedFallback: false
+        };
+      }
+      throw new Error(`jsDelivr HTTP ${res.status}`);
+    } catch {
+      const res = await fetch(workerUrl);
+      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
+      return {
+        html: await res.text(),
+        baseUrl: WORKER_BASE + folder.split("/").map(encodeURIComponent).join("/"),
+        usedFallback: true
+      };
+    }
+  }
+
   // Open game inside an about:blank tab with <base href> asset resolution
-  async function launchInAboutBlank(fileUrl, title, folderUrl) {
+  async function launchInAboutBlank(folder, filename, title) {
     const win = window.open("about:blank", "_blank");
     if (!win) {
       alert("Pop-up blocked! Please allow pop-ups for this site.");
@@ -181,14 +208,15 @@
     );
 
     try {
-      const res = await fetch(fileUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      let html = await res.text();
+      const result = await fetchWithFallback(folder, filename);
+      let html = result.html;
 
-      // Route any jsDelivr links inside the HTML through your Worker proxy
-      html = html.replaceAll("https://cdn.jsdelivr.net/gh/", `${WORKER_ORIGIN}/gh/`);
+      // Only rewrite jsDelivr links if we fell back to the Cloudflare Worker
+      if (result.usedFallback) {
+        html = html.replaceAll("https://cdn.jsdelivr.net/gh/", `${WORKER_ORIGIN}/gh/`);
+      }
 
-      const baseTag = `<base href="${folderUrl}">`;
+      const baseTag = `<base href="${result.baseUrl}">`;
       if (/<head[^>]*>/i.test(html)) {
         html = html.replace(/<head[^>]*>/i, (match) => match + baseTag);
       } else {
@@ -217,7 +245,6 @@
       const existingSideBtn = document.getElementById(`sidebar-${cat.id}`);
       if (existingSideBtn) existingSideBtn.remove();
 
-      // Add quick-jump button to the alpha strip / sidebar
       if (sidebar) {
         const sideBtn = document.createElement("button");
         sideBtn.id = `sidebar-${cat.id}`;
@@ -230,7 +257,6 @@
         sidebar.prepend(sideBtn);
       }
 
-      // Create category section matching your launcher's DOM structure
       const section = document.createElement("div");
       section.className = "letter-section";
       section.id = cat.id;
@@ -243,17 +269,13 @@
       const btnGrid = document.createElement("div");
       btnGrid.className = "buttons-container";
 
-      const folderUrl = BASE_URL + cat.folder.split("/").map(encodeURIComponent).join("/");
-
       cat.files.forEach((filename) => {
         const label = formatLabel(filename);
-        const fileUrl = buildFileUrl(cat.folder, filename);
-
         const btn = document.createElement("input");
         btn.type = "button";
         btn.value = label;
         btn.title = cat.folder + filename;
-        btn.onclick = () => launchInAboutBlank(fileUrl, label, folderUrl);
+        btn.onclick = () => launchInAboutBlank(cat.folder, filename, label);
         btnGrid.appendChild(btn);
       });
 
@@ -262,7 +284,6 @@
     });
   }
 
-  // Run immediately if DOM is ready, otherwise wait for load
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", renderRepoCategories);
   } else {
