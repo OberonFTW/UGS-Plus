@@ -1,15 +1,12 @@
 (function () {
-  // Replace these values with your GitHub username, repository name, and branch
-  const GITHUB_USER = "jacknapoleon-a11y";
-  const GITHUB_REPO = "game-collection";
+  const GITHUB_USER = "OberonFTW";
+  const GITHUB_REPO = "UGS-Plus";
   const GITHUB_BRANCH = "main";
 
-  // Primary (jsDelivr) and Fallback (Cloudflare Worker) origins
   const JSDELIVR_BASE = `https://cdn.jsdelivr.net/gh/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/`;
   const WORKER_ORIGIN = "https://ugs.jack-napoleon-7ec.workers.dev";
-  const WORKER_BASE = `${WORKER_ORIGIN}/gh/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/`;
+  const WORKER_BASE = `${WORKER_ORIGIN}/`;
 
-  // All 93 files grouped by folder and subfolder
   const CATEGORIES = [
     {
       id: "section-repo-ai-games",
@@ -154,13 +151,11 @@
     }
   ];
 
-  // Safely encode each path segment so spaces, brackets, and parentheses work
   function buildFileUrl(base, folder, filename) {
     const fullPath = folder + filename;
     return base + fullPath.split("/").map(encodeURIComponent).join("/");
   }
 
-  // Format filename into a clean button label
   function formatLabel(filename) {
     return filename
       .replace(/\.html\s*\.html$/i, "")
@@ -169,10 +164,22 @@
       .trim();
   }
 
-  // Try jsDelivr first, automatically fall back to Cloudflare Worker if blocked or down
   async function fetchWithFallback(folder, filename) {
+    const isEagler = folder.toLowerCase().includes("eaglercraft");
     const jsDelivrUrl = buildFileUrl(JSDELIVR_BASE, folder, filename);
     const workerUrl = buildFileUrl(WORKER_BASE, folder, filename);
+
+    // Go straight to Cloudflare Worker for Eaglercraft since jsDelivr blocks files >20MB
+    if (isEagler) {
+      const res = await fetch(workerUrl);
+      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
+      return {
+        html: await res.text(),
+        baseUrl: WORKER_BASE + folder.split("/").map(encodeURIComponent).join("/"),
+        usedFallback: true,
+        isEagler: true
+      };
+    }
 
     try {
       const res = await fetch(jsDelivrUrl);
@@ -180,7 +187,8 @@
         return {
           html: await res.text(),
           baseUrl: JSDELIVR_BASE + folder.split("/").map(encodeURIComponent).join("/"),
-          usedFallback: false
+          usedFallback: false,
+          isEagler: false
         };
       }
       throw new Error(`jsDelivr HTTP ${res.status}`);
@@ -190,12 +198,12 @@
       return {
         html: await res.text(),
         baseUrl: WORKER_BASE + folder.split("/").map(encodeURIComponent).join("/"),
-        usedFallback: true
+        usedFallback: true,
+        isEagler: false
       };
     }
   }
 
-  // Open game inside an about:blank tab with <base href> asset resolution
   async function launchInAboutBlank(folder, filename, title) {
     const win = window.open("about:blank", "_blank");
     if (!win) {
@@ -211,8 +219,7 @@
       const result = await fetchWithFallback(folder, filename);
       let html = result.html;
 
-      // Only rewrite jsDelivr links if we fell back to the Cloudflare Worker
-      if (result.usedFallback) {
+      if (result.usedFallback && !result.isEagler) {
         html = html.replaceAll("https://cdn.jsdelivr.net/gh/", `${WORKER_ORIGIN}/gh/`);
       }
 
@@ -237,13 +244,9 @@
     const sidebar = document.getElementById("sidebar");
     if (!container) return;
 
-    // Render in reverse order so prepend() keeps the exact order defined above
     [...CATEGORIES].reverse().forEach((cat) => {
-      const existingSection = document.getElementById(cat.id);
-      if (existingSection) existingSection.remove();
-
-      const existingSideBtn = document.getElementById(`sidebar-${cat.id}`);
-      if (existingSideBtn) existingSideBtn.remove();
+      document.getElementById(cat.id)?.remove();
+      document.getElementById(`sidebar-${cat.id}`)?.remove();
 
       if (sidebar) {
         const sideBtn = document.createElement("button");
